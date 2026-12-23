@@ -13,6 +13,7 @@ import {
   User,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
 import { PLAN_LIMITS, type SubscriptionPlan } from "@/lib/subscription";
 import type {
@@ -30,6 +31,8 @@ interface Props {
   impact: DowngradeImpact;
   targetPlan: SubscriptionPlan;
   loading: boolean;
+  /** Data da cui vale, se non è immediato (disdetta di un abbonamento già pagato). */
+  effectiveFrom?: string | null;
   onConfirm: (
     keepPatientIds: string[],
     keepTherapyIds: Record<string, string[]>,
@@ -48,10 +51,14 @@ export function DowngradeConfirmDialog({
   impact,
   targetPlan,
   loading,
+  effectiveFrom,
   onConfirm,
   onCancel,
 }: Props) {
-  const [step, setStep] = useState<Step>("select");
+  const [step, setStep] = useState<Step>(
+    // senza pazienti non c'è nulla da scegliere: si passa subito alla conferma
+    () => (impact.patients?.length ? "select" : "confirm"),
+  );
 
   // --- Selezione pazienti da MANTENERE ---
   const patientLimit = impact.patient_limit;
@@ -139,8 +146,12 @@ export function DowngradeConfirmDialog({
   ===================================================== */
   if (step === "select") {
     return (
-      <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
-        <div className="bg-card w-full max-w-xl rounded-3xl shadow-2xl border border-border/60 flex flex-col max-h-[90vh] overflow-hidden">
+      <Dialog open onOpenChange={(open) => !open && !loading && onCancel()}>
+        <DialogContent
+          hideClose
+          aria-describedby={undefined}
+          className="flex max-h-[90dvh] w-[calc(100%-2rem)] max-w-xl flex-col gap-0 overflow-hidden rounded-3xl bg-card p-0 sm:rounded-3xl"
+        >
           {/* Header */}
           <div className="px-6 py-5 border-b border-border/40 flex-shrink-0">
             <div className="flex items-center gap-3">
@@ -149,12 +160,12 @@ export function DowngradeConfirmDialog({
               </div>
               <div>
                 <p className="text-xs text-muted-foreground uppercase tracking-widest font-semibold mb-0.5">
-                  Downgrade Piano
+                  {effectiveFrom ? "Disdetta" : "Cambio piano"}
                 </p>
-                <h2 className="font-extrabold text-lg text-foreground leading-tight">
+                <DialogTitle className="font-extrabold text-lg text-foreground leading-tight">
                   Passaggio da <span className="text-primary">{currentPlanName}</span> a{" "}
                   <span className="text-amber-600">{planName}</span>
-                </h2>
+                </DialogTitle>
               </div>
             </div>
           </div>
@@ -263,8 +274,8 @@ export function DowngradeConfirmDialog({
               <ChevronRight className="size-4 ml-1" />
             </Button>
           </div>
-        </div>
-      </div>
+        </DialogContent>
+      </Dialog>
     );
   }
 
@@ -272,8 +283,12 @@ export function DowngradeConfirmDialog({
      STEP 2: CONFERMA FINALE
   ===================================================== */
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
-      <div className="bg-card w-full max-w-md rounded-3xl shadow-2xl border border-border/60">
+    <Dialog open onOpenChange={(open) => !open && !loading && onCancel()}>
+      <DialogContent
+        hideClose
+        aria-describedby={undefined}
+        className="block max-h-[90dvh] w-[calc(100%-2rem)] max-w-md overflow-y-auto rounded-3xl bg-card p-0 sm:rounded-3xl"
+      >
         {/* Header */}
         <div className="px-6 py-5 border-b border-border/40">
           <div className="flex items-center gap-3">
@@ -282,11 +297,11 @@ export function DowngradeConfirmDialog({
             </div>
             <div>
               <p className="text-xs text-muted-foreground uppercase tracking-widest font-semibold mb-0.5">
-                Conferma Downgrade
+                {effectiveFrom ? "Conferma la disdetta" : "Conferma il cambio"}
               </p>
-              <h2 className="font-extrabold text-lg text-foreground leading-tight">
+              <DialogTitle className="font-extrabold text-lg text-foreground leading-tight">
                 Riepilogo modifiche
-              </h2>
+              </DialogTitle>
             </div>
           </div>
         </div>
@@ -327,8 +342,13 @@ export function DowngradeConfirmDialog({
           <div className="rounded-2xl bg-muted/60 border border-border/40 p-3 mt-4 flex gap-2">
             <Info className="size-4 text-muted-foreground shrink-0 mt-0.5" />
             <p className="text-xs text-muted-foreground leading-relaxed">
+              {effectiveFrom && (
+                <>
+                  Fino al <strong className="text-foreground">{effectiveFrom}</strong> non cambia nulla.{" "}
+                </>
+              )}
               I dati sospesi sono conservati per <strong className="text-foreground">30 giorni</strong>.
-              Nessun dato medico viene eliminato ora. Puoi tornare al piano {currentPlanName} in qualsiasi momento entro 30 giorni per ripristinarli automaticamente.
+              Poi vengono eliminati definitivamente. Puoi tornare al piano {currentPlanName} in qualsiasi momento entro 30 giorni per ripristinarli automaticamente.
             </p>
           </div>
         </div>
@@ -337,7 +357,7 @@ export function DowngradeConfirmDialog({
         <div className="px-6 py-4 border-t border-border/40 flex gap-3">
           <Button
             variant="outline"
-            onClick={() => setStep("select")}
+            onClick={() => (impact.patients?.length ? setStep("select") : onCancel())}
             className="flex-1 rounded-xl"
             disabled={loading}
           >
@@ -355,14 +375,14 @@ export function DowngradeConfirmDialog({
               </>
             ) : (
               <>
-                Conferma Downgrade
+                {effectiveFrom ? "Conferma disdetta" : "Conferma"}
                 <ArrowRight className="size-4 ml-1" />
               </>
             )}
           </Button>
         </div>
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   );
 }
 

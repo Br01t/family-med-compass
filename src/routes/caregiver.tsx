@@ -1,3 +1,4 @@
+import { daysLeftLabel, stockDaysLeft } from "@/lib/stock";
 import { useEffect, useMemo, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import {
@@ -14,6 +15,7 @@ import {
 } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { Button } from "@/components/ui/button";
+import { PushPrompt } from "@/components/PushCard";
 import { useFamilyMed } from "@/lib/store";
 import {
   fetchCaregiverDashboardStats,
@@ -24,10 +26,13 @@ import {
   actorName,
   formatRelativeDay,
   formatTime,
+  ageLabel,
   getAdherenceForPatient,
   getDosesForPatientOnDate,
   getNextDose,
+  getOpenDoses,
   isDoseAcknowledged,
+  isSettled,
   statusDot,
   statusLabel,
   statusTone,
@@ -98,7 +103,7 @@ function CaregiverHome() {
 
   // Fallback locale se la MV non ha ancora la riga o l'RPC fallisce
   const fallbackLowStock = useMemo(
-    () => data.therapies.filter((t) => t.pillsRemaining <= t.lowStockThreshold),
+    () => data.therapies.filter((t) => t.active && t.pillsRemaining <= t.lowStockThreshold),
     [data.therapies],
   );
   const fallbackAlerts = useMemo(() => {
@@ -112,12 +117,12 @@ function CaregiverHome() {
         now - new Date(e.scheduledAt).getTime() <= cutoffMs,
     ).length;
   }, [data.events, userProfile?.subscriptionPlan]);
-  const fallbackAdherence = Math.round(
-    patients.reduce((sum, p) => sum + getAdherenceForPatient(data, p.id), 0) /
-      Math.max(patients.length, 1),
-  );
-
-  const totalAdherence = stats?.adherence7d ?? fallbackAdherence;
+  const known = patients
+    .map((p) => getAdherenceForPatient(data, p.id))
+    .filter((a): a is number => a !== null);
+  // Senza dosi nel periodo non c'è una percentuale: "100%" sarebbe falso.
+  const totalAdherence =
+    known.length === 0 ? null : (stats?.adherence7d ?? Math.round(known.reduce((a, b) => a + b, 0) / known.length));
   // Gli alert attivi devono sempre coincidere in tempo reale con le dosi
   // mostrate nella pagina "/dose-da-confermare", evitando discrepanze dovute
   // a cache o a storici non filtrati della vista materializzata.
@@ -139,7 +144,8 @@ function CaregiverHome() {
 
   // CENTRO OPERATIVO: la prima domanda del caregiver è "c'è qualcosa da
   // fare?" — la risposta deve stare in cima, prima di qualsiasi metrica.
-  const needsAction = activeAlerts > 0 || lowStockCount > 0;
+  const openDoses = getOpenDoses(data, patients.filter((p) => !p.suspendedAt).map((p) => p.id), now).length;
+  const needsAction = openDoses > 0 || activeAlerts > 0 || lowStockCount > 0;
 
   // "Chi ha fatto cosa": le ultime conferme reali, con nome di chi le ha
   // fatte. È il cuore della fiducia che l'app promette alla famiglia.
@@ -167,6 +173,7 @@ function CaregiverHome() {
       title="Panoramica famiglia"
       subtitle={`${patients.length} pazienti seguiti · aggiornamento live`}
     >
+      <PushPrompt />
       <div className="mb-4 flex flex-col items-stretch justify-between gap-3 sm:flex-row sm:items-center">
         <p className="text-xs text-muted-foreground">
           {refreshedLabel
@@ -201,6 +208,17 @@ function CaregiverHome() {
                 C'è qualcosa da fare
               </h2>
               <div className="mt-3 space-y-2">
+                {openDoses > 0 && (
+                  <Link
+                    to="/dose-da-confermare"
+                    className="fm-interactive flex items-center justify-between gap-3 rounded-2xl bg-card px-4 py-3 shadow-sm"
+                  >
+                    <span className="text-sm font-semibold">
+                      {openDoses === 1 ? "1 dose da prendere adesso" : `${openDoses} dosi da prendere adesso`}
+                    </span>
+                    <ArrowRight className="size-4 shrink-0 text-accent" />
+                  </Link>
+                )}
                 {activeAlerts > 0 && (
                   <Link
                     to="/dose-da-confermare"
@@ -208,7 +226,7 @@ function CaregiverHome() {
                   >
                     <span className="text-sm font-semibold">
                       {activeAlerts}{" "}
-                      {activeAlerts === 1 ? "dose da confermare" : "dosi da confermare"}
+                      {activeAlerts === 1 ? "dose dimenticata o saltata" : "dosi dimenticate o saltate"}
                     </span>
                     <ArrowRight className="size-4 shrink-0 text-accent" />
                   </Link>
@@ -299,7 +317,7 @@ function CaregiverHome() {
       <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-6 lg:grid-cols-3">
         <MetricCard
           label="Aderenza media 7gg"
-          value={`${totalAdherence}%`}
+          value={totalAdherence === null ? "–" : `${totalAdherence}%`}
           hint="Indica quanto il paziente ha seguito fedelmente la terapia prescritta."
           icon={TrendingUp}
           tone="primary"
@@ -374,9 +392,7 @@ function CaregiverHome() {
                 </li>
               )}
               {lowStock.map((t) => {
-                const daysLeft = Math.floor(
-                  t.pillsRemaining / (t.quantity * t.times.length),
-                );
+                const daysLeft = daysLeftLabel(stockDaysLeft(t));
                 return (
                   <li
                     key={t.id}
@@ -385,7 +401,7 @@ function CaregiverHome() {
                     <div className="min-w-0">
                       <p className="truncate text-sm font-bold">{t.name}</p>
                       <p className="text-xs text-muted-foreground">
-                        {t.pillsRemaining} compresse · ~{daysLeft}gg
+                        {doseUnits(t.pillsRemaining)} · {daysLeft}
                       </p>
                     </div>
                     <span className="shrink-0 rounded-full bg-accent-soft px-2.5 py-1 text-[11px] font-bold uppercase tracking-widest text-accent">
@@ -501,17 +517,17 @@ function PatientCard({ patientId }: { patientId: string }) {
         <div className="min-w-0">
           <p className="truncate text-lg font-black tracking-tight">{patient.name}</p>
           <p className="text-xs text-muted-foreground">
-            {patient.birthYear ? now.getFullYear() - patient.birthYear : "?"} anni
+            {ageLabel(patient.birthYear)}
           </p>
         </div>
         <div className="shrink-0 text-right">
           <p
             className={cn(
               "text-2xl font-black",
-              adherence >= 90 ? "text-success" : adherence >= 75 ? "text-primary" : "text-accent",
+              adherence === null ? "text-muted-foreground" : adherence >= 90 ? "text-success" : adherence >= 75 ? "text-primary" : "text-accent",
             )}
           >
-            {adherence}%
+            {adherence === null ? "–" : `${adherence}%`}
           </p>
           <p className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">
             Aderenza
@@ -548,6 +564,14 @@ function PatientCard({ patientId }: { patientId: string }) {
             {formatTime(next.scheduledAt)}
           </span>
         </div>
+      ) : doses.length === 0 ? (
+        <div className="mt-4 rounded-xl bg-surface-muted p-3 text-sm text-muted-foreground">
+          Nessuna dose prevista oggi
+        </div>
+      ) : taken < doses.length ? (
+        <div className="mt-4 rounded-xl bg-accent-soft/70 p-3 text-sm font-semibold text-accent">
+          {doses.length - taken === 1 ? "1 dose non presa oggi" : `${doses.length - taken} dosi non prese oggi`}
+        </div>
       ) : (
         <div className="mt-4 rounded-xl bg-success/10 p-3 text-sm font-semibold text-success">
           ✓ Giornata completata
@@ -578,7 +602,7 @@ function WeeklyAdherenceCard() {
     for (const p of patients) {
       const doses = getDosesForPatientOnDate(data, p.id, d, now);
       for (const dose of doses) {
-        if (dose.scheduledAt > now) continue;
+        if (!isSettled(dose, now)) continue;
         total++;
         if (dose.status === "taken") taken++;
       }

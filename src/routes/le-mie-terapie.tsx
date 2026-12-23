@@ -7,14 +7,20 @@ import {
   FileDown,
   Info,
   Package,
+  PieChart,
   Pill,
+  Plus,
   Settings,
 } from "lucide-react";
+import { useState } from "react";
 import { toast } from "sonner";
+import { AddTherapyDialog } from "@/components/AddTherapyDialog";
+import { saveWithToast, TherapyActions } from "@/components/TherapyActions";
+import { changeTherapyStock } from "@/lib/supabase-service";
 import { Button } from "@/components/ui/button";
 import { TherapyPhoto } from "@/components/TherapyPhoto";
 import { useFamilyMed } from "@/lib/store";
-import { recurrenceLabel } from "@/lib/therapy";
+import { doseUnits, recurrenceLabel } from "@/lib/therapy";
 import { addTherapyToCalendar } from "@/lib/ics";
 import { downloadTherapyReportPdf } from "@/lib/therapy-report";
 import { cn } from "@/lib/utils";
@@ -46,7 +52,8 @@ function formatDateIt(iso: string) {
 
 function MyTherapiesPage() {
   const navigate = useNavigate();
-  const { data, user, userProfile, loadingAuth } = useFamilyMed();
+  const { data, user, userProfile, loadingAuth, isPrimaryCaregiverOf, updateTherapy, retryDataLoad } = useFamilyMed();
+  const [adding, setAdding] = useState(false);
 
   const patient =
     (user && data?.patients?.find((p) => p.userId === user.id)) ??
@@ -77,9 +84,18 @@ function MyTherapiesPage() {
     );
   }
 
+  // Senza un caregiver principale le terapie le gestisce il paziente: vede anche quelle ferme.
+  const canManage = isPrimaryCaregiverOf(patient.id);
   const therapies = data.therapies.filter(
-    (t) => t.patientId === patient.id && t.active && !t.suspended,
+    (t) => t.patientId === patient.id && (canManage || (t.active && !t.suspended)),
   );
+  const activeCount = therapies.filter((t) => t.active && !t.suspended).length;
+  const addPack = async (id: string, name: string) => {
+    setAdding(true);
+    await saveWithToast(() => changeTherapyStock(id, { packs: 1 }), "Confezione aggiunta", name);
+    retryDataLoad();
+    setAdding(false);
+  };
   // Il resoconto include TUTTE le terapie del paziente (anche sospese), non
   // solo quelle attive mostrate in questa pagina.
   const allTherapiesCount = data.therapies.filter((t) => t.patientId === patient.id).length;
@@ -115,13 +131,23 @@ function MyTherapiesPage() {
             {patient.name}
           </h1>
           <p className="mt-2 text-sm text-muted-foreground">
-            {therapies.length === 0
-              ? "Nessuna terapia attualmente assegnata."
-              : `${therapies.length} terapia${therapies.length > 1 ? "e" : ""} attiv${
-                  therapies.length > 1 ? "e" : "a"
-                }.`}
+            {activeCount === 0
+              ? "Nessuna terapia attiva."
+              : activeCount === 1
+                ? "1 terapia attiva."
+                : `${activeCount} terapie attive.`}
           </p>
 
+          {canManage && (
+            <AddTherapyDialog
+              initialPatientId={patient.id}
+              trigger={
+                <Button className="mt-4 h-12 w-full text-base">
+                  <Plus className="mr-1.5 size-5" /> Aggiungi terapia
+                </Button>
+              }
+            />
+          )}
           <TooltipProvider>
             <Tooltip>
               <TooltipTrigger asChild>
@@ -149,6 +175,11 @@ function MyTherapiesPage() {
               </TooltipContent>
             </Tooltip>
           </TooltipProvider>
+          <Button variant="outline" className="mt-2 w-full sm:ml-2 sm:mt-4 sm:w-auto" asChild>
+            <Link to="/storico-report">
+              <PieChart className="mr-1.5 size-4" /> Storico e report
+            </Link>
+          </Button>
         </section>
 
         {therapies.length === 0 ? (
@@ -158,7 +189,9 @@ function MyTherapiesPage() {
             </div>
             <p className="mt-4 text-xl font-black">Nessuna terapia da mostrare</p>
             <p className="mt-2 text-sm text-muted-foreground">
-              Quando il tuo caregiver ti assegnerà una cura, la troverai qui.
+              {canManage
+                ? "Aggiungi la prima medicina: ti ricorderemo noi quando prenderla."
+                : "Quando chi ti segue aggiungerà una cura, la troverai qui."}
             </p>
           </div>
         ) : (
@@ -187,8 +220,13 @@ function MyTherapiesPage() {
                         {t.name}
                       </h2>
                       <p className="text-base text-muted-foreground">
-                        {t.dosage} · {t.quantity} unità per dose
+                        {t.dosage} · {doseUnits(t.quantity)} per dose
                       </p>
+                      {(!t.active || t.suspended) && (
+                        <p className="mt-1 text-sm font-bold text-accent">
+                          {t.active ? "Sospesa: nessun promemoria" : "Interrotta: nessun promemoria"}
+                        </p>
+                      )}
                       <p className="mt-1 text-xs uppercase tracking-widest text-muted-foreground">
                         {t.category}
                       </p>
@@ -249,7 +287,7 @@ function MyTherapiesPage() {
                     />
                     <Row
                       label="Scorte"
-                      value={`${t.pillsRemaining} pillole rimanenti`}
+                      value={`${doseUnits(t.pillsRemaining)} rimaste`}
                       icon={<Package className="size-3.5" />}
                       tone={lowStock ? "warn" : undefined}
                     />
@@ -262,7 +300,35 @@ function MyTherapiesPage() {
                     </div>
                   )}
 
-                  <div className="mt-4 flex justify-end">
+                  <div className={cn("mt-4 grid gap-2 sm:flex sm:flex-wrap sm:justify-end", canManage && "grid-cols-2")}>
+                    {canManage && (
+                      <>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          disabled={adding}
+                          onClick={() => addPack(t.id, t.name)}
+                        >
+                          <Plus className="mr-1.5 size-3.5" /> Confezione ({t.pillsPerPack})
+                        </Button>
+                        {t.active && (
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() =>
+                              saveWithToast(
+                                () => updateTherapy(t.id, { suspended: !t.suspended }),
+                                t.suspended ? "Terapia riattivata" : "Terapia sospesa",
+                                t.name,
+                              )
+                            }
+                          >
+                            {t.suspended ? "Riprendi" : "Sospendi"}
+                          </Button>
+                        )}
+                        <TherapyActions therapy={t} />
+                      </>
+                    )}
                     <TooltipProvider>
                       <Tooltip>
                         <TooltipTrigger asChild>
@@ -285,7 +351,7 @@ function MyTherapiesPage() {
                             }}
                           >
                             <CalendarPlus className="mr-1.5 size-3.5" />
-                            Aggiungi al calendario
+                            Calendario
                           </Button>
                         </TooltipTrigger>
 

@@ -1,3 +1,4 @@
+import { doseUnits } from "@/lib/therapy";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AlertOctagon, Bell, Check, Clock, Timer } from "lucide-react";
 import { useFamilyMed } from "@/lib/store";
@@ -25,6 +26,33 @@ type ModalNotif = {
   created_at: string;
 };
 
+const RANK: Record<ModalNotif["kind"], number> = {
+  reminder_pre: 1,
+  due: 2,
+  reminder_post: 3,
+  final_due: 4,
+};
+
+function isModalKind(kind: string): kind is ModalNotif["kind"] {
+  return kind in RANK;
+}
+
+/** Dose già gestita: nessuna sveglia. */
+function isClosed(status: string): boolean {
+  return status === "taken" || status === "skipped" || status === "missed";
+}
+
+/** Una notifica vecchia (app riaperta ore dopo) non deve far suonare la sveglia. */
+function isStale(createdAt: string): boolean {
+  return Date.now() - new Date(createdAt).getTime() > 2 * 60 * 60 * 1000;
+}
+
+/** Dopo la fine del rimando il server aspetta altri 10 minuti prima di segnare la dose
+ *  come dimenticata (process_dose_schedule): il conto alla rovescia usa lo stesso valore. */
+const FINAL_GRACE_MS = 10 * 60_000;
+/** Attesa minima del server prima di segnare una dose come dimenticata. */
+const MIN_TIMEOUT_MIN = 30;
+
 const HANDLED_KEY = "familymed:handledModals:v1";
 
 function loadHandled(): Set<string> {
@@ -43,7 +71,9 @@ function saveHandled(set: Set<string>) {
       HANDLED_KEY,
       JSON.stringify(Array.from(set).slice(-500)),
     );
-  } catch {}
+  } catch {
+    // storage non disponibile: al massimo la modale verrà riproposta
+  }
 }
 
 /**
@@ -75,57 +105,45 @@ export function AlarmRinger() {
     modal?.kind === "reminder_post" ||
     modal?.kind === "final_due";
 
-  const openModal = (n: ModalNotif) => {
-    if (handledRef.current.has(n.id)) return;
-    handledRef.current.add(n.id);
-    saveHandled(handledRef.current);
-    // NON marchiamo qui come letta: la notifica deve restare nel centro
-    // notifiche del paziente finché non compie un'azione sulla modale.
-    setModal((prev) => {
-      if (!prev) {
-        return n;
-      }
-      // Priorità: final_due > reminder_post > due > reminder_pre.
-      // Quando sostituiamo una modale precedente, la marchiamo letta
-      // (l'utente non la vedrà più; la successiva è più urgente).
-      const rank = (k: ModalNotif["kind"]) =>
-        k === "final_due" ? 4 : k === "reminder_post" ? 3 : k === "due" ? 2 : 1;
-      if (rank(n.kind) > rank(prev.kind)) {
-        markNotificationRead(prev.id);
-        return n;
-      }
-      return prev;
-    });
-  };
-
-
-
-  // All'apertura dell'app: recupera l'eventuale ultima notifica NON gestita.
+  // Sceglie la notifica più urgente ancora da gestire. Una più urgente sostituisce quella
+  // già aperta (es. "è ora" al posto del preavviso).
   useEffect(() => {
-    if (!user || !isPatient || modal) return;
+    if (!user || !isPatient) return;
+    let best: ModalNotif | null = null;
     for (const n of data.notifications) {
-      if (n.kind !== "reminder_pre" && n.kind !== "due" && n.kind !== "reminder_post" && n.kind !== "final_due") continue;
+      if (!isModalKind(n.kind)) continue;
       if (n.targetUserId && n.targetUserId !== user.id) continue;
-      if (handledRef.current.has(n.id)) continue;
-      if (n.read) {
-        // già segnata letta in un'altra sessione: memorizza per non riproporre
-        handledRef.current.add(n.id);
-        continue;
+      if (n.read || handledRef.current.has(n.id)) continue;
+      if (!n.eventId || isStale(n.createdAt)) continue;
+      const event = data.events.find((e) => e.id === n.eventId);
+      if (event && isClosed(event.status)) continue;
+      if (!best || RANK[n.kind] > RANK[best.kind]) {
+        best = {
+          id: n.id,
+          kind: n.kind,
+          title: n.title,
+          message: n.message,
+          therapy_id: n.therapyId ?? null,
+          patient_id: n.patientId ?? null,
+          event_id: n.eventId,
+          created_at: n.createdAt,
+        };
       }
-      openModal({
-        id: n.id,
-        kind: n.kind as ModalNotif["kind"],
-        title: n.title,
-        message: n.message,
-        therapy_id: n.therapyId ?? null,
-        patient_id: n.patientId ?? null,
-        event_id: n.eventId ?? null,
-        created_at: n.createdAt,
-      });
-      break;
     }
+    if (!best || (modal && RANK[best.kind] <= RANK[modal.kind])) return;
+    handledRef.current.add(best.id);
     saveHandled(handledRef.current);
-  }, [modal, data.notifications, isPatient, user]);
+    // La notifica sostituita non verrà più mostrata: la segniamo letta.
+    if (modal) void markNotificationRead(modal.id);
+    setModal(best);
+  }, [modal, data.notifications, data.events, isPatient, user, markNotificationRead]);
+
+  // La dose è stata chiusa altrove (altro dispositivo, familiare, server): la sveglia tace.
+  useEffect(() => {
+    if (!modal?.event_id) return;
+    const event = data.events.find((e) => e.id === modal.event_id);
+    if (event && isClosed(event.status)) setModal(null);
+  }, [modal, data.events]);
 
   // Sveglia insistente solo per due/final_due
   useEffect(() => {
@@ -138,9 +156,11 @@ export function AlarmRinger() {
         .catch(() => {});
     }
 
+    let cancelled = false;
     try {
       void getPrimedAlarmAudioContext().then((ctx) => {
-        if (!ctx) return;
+        // chiusa prima che l'audio fosse pronto: senza questo controllo suonerebbe per sempre
+        if (!ctx || cancelled) return;
         audioCtxRef.current = ctx;
         const osc = ctx.createOscillator();
         const gain = ctx.createGain();
@@ -172,16 +192,25 @@ export function AlarmRinger() {
     }, 3000);
 
     return () => {
+      cancelled = true;
       if (vibrateIntervalRef.current) window.clearInterval(vibrateIntervalRef.current);
       window.clearInterval(vib);
       if (oscRef.current) {
-        try { oscRef.current.osc.stop(); } catch {}
+        try {
+          oscRef.current.osc.stop();
+        } catch {
+          // già fermo
+        }
         oscRef.current = null;
       }
       audioCtxRef.current = null;
       if ("vibrate" in navigator) navigator.vibrate(0);
       if (wakeLockRef.current) {
-        try { wakeLockRef.current.release(); } catch {}
+        try {
+          wakeLockRef.current.release();
+        } catch {
+          // già rilasciato
+        }
         wakeLockRef.current = null;
       }
     };
@@ -216,39 +245,10 @@ export function AlarmRinger() {
     return () => window.clearInterval(id);
   }, [modal]);
 
-  // Auto-skip: se il countdown "tempo per confermare" (due/reminder_post) o
-  // "ultima occasione" (final_due) arriva a zero senza un'azione
-  // dell'utente, la dose viene segnata automaticamente come saltata
-  // (equivalente a "dimenticata"). Così la modale non resta bloccata su
-  // 00:00 e la dose smette subito di comparire come "rimandata" invece di
-  // aspettare il prossimo giro del cron server-side (dose-scheduler) che
-  // la marcherebbe "missed" con ritardo.
-  const autoHandledIdRef = useRef<string | null>(null);
-  useEffect(() => {
-    if (!modal || !therapy) return;
-    if (
-      modal.kind !== "final_due" &&
-      modal.kind !== "due" &&
-      modal.kind !== "reminder_post"
-    ) return;
-    if (autoHandledIdRef.current === modal.id) return;
-
-    const postMinLocal = Math.max(1, Number(therapy.postReminderMinutes ?? 5));
-    const snoozedUntilLocal = eventForModal?.snoozedUntil
-      ? new Date(eventForModal.snoozedUntil).getTime()
-      : null;
-    // final_due: la scadenza è lo snoozed_until reale (o, in sua assenza,
-    // orario + postReminderMinutes). due/reminder_post: orario + postReminderMinutes.
-    const deadline =
-      modal.kind === "final_due"
-        ? snoozedUntilLocal ?? scheduledAt.getTime() + postMinLocal * 60_000
-        : scheduledAt.getTime() + postMinLocal * 60_000;
-
-    if (nowTs < deadline) return;
-
-    autoHandledIdRef.current = modal.id;
-    void handleAction("skip");
-  }, [modal, therapy, eventForModal, scheduledAt, nowTs, handleAction]);
+  // Nessun salto automatico: allo scadere del conto alla rovescia la modale resta aperta.
+  // Prima la dose veniva registrata come "saltata" da sola, anche aprendo l'app pochi minuti
+  // in ritardo, e il paziente non poteva più confermarla. Se non risponde nessuno è il server
+  // a segnarla "dimenticata" e ad avvisare i familiari.
 
   if (!modal || !isPatient) return null;
 
@@ -256,7 +256,7 @@ export function AlarmRinger() {
   // Il rimando dura ESATTAMENTE quanto il postReminderMinutes della terapia,
   // ed è concesso una sola volta. Dopo lo scadere, la dose è dimenticata.
   const snoozeMin = postMin;
-  const timeoutMin = snoozeMin;
+  const timeoutMin = Math.max(MIN_TIMEOUT_MIN, Number(therapy?.timeoutMinutes ?? 180));
   const reminderBeforeMin = Math.max(1, Math.abs(therapy?.reminderIntervals?.[0] ?? 10));
 
   // Ha già rimandato una volta?
@@ -269,29 +269,16 @@ export function AlarmRinger() {
   const msToScheduled = scheduledAt.getTime() - nowTs;
   const msToPostDeadline = scheduledAt.getTime() + postMin * 60_000 - nowTs;
   const msToMissedDeadline = scheduledAt.getTime() + timeoutMin * 60_000 - nowTs;
-  // Final due: deadline = snoozed_until (nessun timeout extra).
-  const snoozedUntilMs = eventForModal?.snoozedUntil
+  // Ultima chiamata: fine del rimando + tolleranza del server.
+  const snoozeEndMs = eventForModal?.snoozedUntil
     ? new Date(eventForModal.snoozedUntil).getTime()
-    : null;
-  const finalDueStartRef = useRef<number | null>(null);
-  if (modal.kind === "final_due" && finalDueStartRef.current === null) {
-    finalDueStartRef.current = nowTs;
-  }
-  if (modal.kind !== "final_due") {
-    finalDueStartRef.current = null;
-  }
-  const msFinalRemaining = snoozedUntilMs
-    ? snoozedUntilMs - nowTs
-    : finalDueStartRef.current !== null
-      ? finalDueStartRef.current + snoozeMin * 60_000 - nowTs
-      : snoozeMin * 60_000;
+    : new Date(modal.created_at).getTime();
+  const msFinalRemaining = snoozeEndMs + FINAL_GRACE_MS - nowTs;
 
   async function handleAction(action: "confirm" | "snooze" | "skip" | "dismiss") {
     if (!modal || busy) return;
     setBusy(true);
     try {
-      // Marca sempre la notifica come letta dopo un'azione utente.
-      markNotificationRead(modal.id);
       if (action !== "dismiss" && therapy && user) {
         try {
           if (action === "confirm") {
@@ -322,8 +309,14 @@ export function AlarmRinger() {
           }
         } catch (err) {
           logger.warn("[modal] action failed:", err);
+          // La dose NON è stata registrata: lo diciamo e lasciamo la modale aperta.
+          toast.error("Non è stato possibile registrare la dose", {
+            description: "Controlla la connessione e riprova.",
+          });
+          return;
         }
       }
+      void Promise.resolve(markNotificationRead(modal.id)).catch(() => {});
       setModal(null);
     } finally {
       setBusy(false);
@@ -347,7 +340,7 @@ export function AlarmRinger() {
           </h2>
           {therapy && (
             <p className="mt-2 text-center text-base font-semibold text-muted-foreground">
-              {therapy.quantity} unità — {therapy.dosage}
+              {doseUnits(therapy.quantity)} — {therapy.dosage}
             </p>
           )}
           {modal.message && (
@@ -368,6 +361,14 @@ export function AlarmRinger() {
             </div>
           </div>
 
+          <Button
+            size="lg"
+            className="mt-6 h-12 w-full font-semibold"
+            onClick={() => handleAction("dismiss")}
+            disabled={busy}
+          >
+            Ho capito
+          </Button>
         </div>
       </div>
     );
@@ -393,7 +394,7 @@ export function AlarmRinger() {
         </h2>
         {therapy && (
           <p className="mt-2 text-center text-lg font-semibold text-muted-foreground">
-            {therapy.quantity} unità — {therapy.dosage}
+            {doseUnits(therapy.quantity)} — {therapy.dosage}
           </p>
         )}
         {modal.message && (
@@ -419,7 +420,7 @@ export function AlarmRinger() {
               <p className="pt-1 text-[11px] text-muted-foreground">
                 {alreadySnoozed
                   ? "Hai già rimandato questa dose: non puoi rimandarla di nuovo."
-                  : `Puoi rimandare UNA sola volta di ${snoozeMin} min. Dopo, la dose sarà segnata come dimenticata.`}
+                  : `Puoi rimandare UNA sola volta di ${snoozeMin} min. Se poi non confermi, la dose sarà segnata come dimenticata e i tuoi familiari verranno avvisati.`}
               </p>
             </>
           )}

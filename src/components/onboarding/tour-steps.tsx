@@ -56,8 +56,8 @@ export const caregiverSteps: TourStep[] = [
       <>
         Dalla pagina <b>Pazienti</b> puoi creare un profilo gestito (basta
         nome ed età): il paziente non ha bisogno di un account. In alternativa,
-        se ha già installato l&apos;app, generi un <b>codice invito</b> e lui lo
-        inserisce per collegarsi alla tua famiglia.
+        se ha già un suo account, fatti dare il <b>codice invito</b> dalle sue
+        Impostazioni e scrivilo qui.
       </>
     ),
     cta: { label: "Vai a Pazienti", to: "/pazienti" },
@@ -122,9 +122,10 @@ export const caregiverSteps: TourStep[] = [
     title: "4. Dosi da confermare",
     body: (
       <>
-        Se una dose diventa <b>dimenticata</b> o <b>saltata</b>, puoi
-        confermarla manualmente al posto del paziente (dopo averlo sentito):
-        aggiorna lo storico e scala le scorte.
+        Qui trovi le dosi <b>di adesso</b>, che puoi confermare al posto del
+        paziente, e quelle <b>dimenticate</b> o <b>saltate</b> da sistemare dopo
+        averlo sentito. Dalla scheda del paziente puoi anche farti avvisare
+        all&apos;ora di ogni dose.
       </>
     ),
     cta: { label: "Vai a Dosi da confermare", to: "/dose-da-confermare" },
@@ -179,19 +180,31 @@ export const patientSteps: TourStep[] = [
     ),
   },
   {
+    icon: <Pill className="size-6" />,
+    title: "Le tue medicine",
+    body: (
+      <>
+        Da <b>Terapie</b> aggiungi le medicine che prendi, con orari e scorta. Se
+        preferisci che se ne occupi un familiare, invitalo da{" "}
+        <b>Account → Chi mi segue</b>: decidi tu chi gestisce le terapie.
+      </>
+    ),
+  },
+  {
     icon: <Clock className="size-6" />,
     title: "L’orario della medicina",
     body: (
       <>
-        Poco prima dell&apos;orario, il telefono <b>suona</b> e ti mostra una
-        finestra grande con il nome del farmaco. Vedi il <b>timer</b> per
-        sapere quanto tempo hai ancora per confermarla.
+        Poco prima compare un avviso senza suono. All&apos;orario, se l&apos;app è
+        aperta, il telefono <b>suona</b> e mostra una finestra grande con il nome del
+        farmaco. Ad app chiusa arriva una notifica, se l&apos;hai attivata da{" "}
+        <b>Account</b>.
       </>
     ),
     demo: (
       <div className="rounded-2xl border-l-8 border-accent bg-card p-4 shadow-card">
         <p className="text-lg font-black">Cardioaspirina</p>
-        <p className="text-xs text-muted-foreground">100mg · 1 compressa</p>
+        <p className="text-xs text-muted-foreground">100 mg · 1 unità</p>
         <div className="mt-3 flex items-center justify-between">
           <span className="text-xs font-bold text-muted-foreground">
             Tempo per confermare
@@ -207,7 +220,7 @@ export const patientSteps: TourStep[] = [
     body: (
       <>
         Quando l&apos;hai presa, premi il pulsante verde grande{" "}
-        <b>“Ho preso la medicina”</b>. La famiglia riceve subito la conferma.
+        <b>“Ho preso la medicina”</b>. Chi ti segue riceve la conferma.
         Non serve fare altro.
       </>
     ),
@@ -223,7 +236,7 @@ export const patientSteps: TourStep[] = [
     body: (
       <>
         Se stai facendo altro puoi premere <b>Rimanda</b>: la finestra
-        ricomparirà dopo il tempo deciso dal medico. Puoi rimandare{" "}
+        ricomparirà dopo il tempo indicato sul pulsante. Puoi rimandare{" "}
         <b>solo una volta</b>.
       </>
     ),

@@ -1,14 +1,28 @@
-// Dati del Titolare del trattamento, centralizzati qui per essere aggiornati
-// in un unico punto invece che duplicati in privacy.tsx, cookie.tsx,
-// registrati.tsx, impostazioni.tsx, ecc.
+// Dati del venditore e titolare del trattamento: unico punto da compilare. Li usano
+// Informativa, Termini, Cookie Policy, email e il controllo che impedisce di incassare
+// pagamenti veri finché mancano (src/lib/server/billing.server.ts).
 //
-// ⚠️ FAC-SIMILE: sostituire con i dati reali prima di pubblicare l'app.
-// Vedi anche src/routes/privacy.tsx, sezione 1, per i campi ragione
-// sociale / P.IVA / sede che restano testo libero nel documento legale.
+// ⚠️ Sostituire tutto ciò che è tra parentesi quadre prima di pubblicare.
 
 export const LEGAL_CONTACT = {
-  /** Email operativa per richieste privacy — usata nei link "mailto:" dell'app. */
-  privacyEmail: "privacy@tuodominio.it", // TODO: sostituire con la tua email reale
-  /** Email per supporto tecnico e informazioni famiglie. */
+  /** Nome e cognome (ditta individuale) o ragione sociale. */
+  sellerName: "[NOME COGNOME / RAGIONE SOCIALE]",
+  /** Es. "Ditta individuale", "S.r.l." */
+  legalForm: "[FORMA GIURIDICA]",
+  vatNumber: "[PARTITA IVA]",
+  /** Indirizzo completo: via, CAP, città, provincia. */
+  address: "[INDIRIZZO COMPLETO]",
+  pec: "[PEC]",
+  phone: "[TELEFONO]",
+  /** Email per le richieste privacy. */
+  privacyEmail: "[EMAIL PRIVACY]",
+  /** Email per supporto tecnico e assistenza sugli abbonamenti. */
   supportEmail: "giacomo.piccinini1@gmail.com",
 } as const;
+
+/** Campi ancora da compilare. */
+export function missingLegalFields(contact: Record<string, string> = LEGAL_CONTACT): string[] {
+  return Object.entries(contact)
+    .filter(([, value]) => !value.trim() || value.includes("["))
+    .map(([key]) => key);
+}

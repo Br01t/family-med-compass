@@ -9,143 +9,44 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
-import { Route as TerminiRouteImport } from './routes/termini'
-import { Route as TerapieRouteImport } from './routes/terapie'
-import { Route as StoricoReportRouteImport } from './routes/storico-report'
-import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
-import { Route as ScorteRouteImport } from './routes/scorte'
-import { Route as ResetPasswordRouteImport } from './routes/reset-password'
-import { Route as RegistratiRouteImport } from './routes/registrati'
-import { Route as PrivacyRouteImport } from './routes/privacy'
-import { Route as PrezziRouteImport } from './routes/prezzi'
-import { Route as PazienteRouteImport } from './routes/paziente'
-import { Route as ParametriRouteImport } from './routes/parametri'
-import { Route as NotificheRouteImport } from './routes/notifiche'
-import { Route as LoginRouteImport } from './routes/login'
-import { Route as LeMieTerapieRouteImport } from './routes/le-mie-terapie'
-import { Route as ImpostazioniRouteImport } from './routes/impostazioni'
-import { Route as GuidaPubblicaRouteImport } from './routes/guida-pubblica'
-import { Route as GuidaRouteImport } from './routes/guida'
-import { Route as EccezioniRouteImport } from './routes/eccezioni'
-import { Route as DoseDaConfermareRouteImport } from './routes/dose-da-confermare'
-import { Route as DiarioRouteImport } from './routes/diario'
-import { Route as CookieRouteImport } from './routes/cookie'
-import { Route as CaregiverRouteImport } from './routes/caregiver'
-import { Route as AbbonamentoRouteImport } from './routes/abbonamento'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as AbbonamentoRouteImport } from './routes/abbonamento'
+import { Route as CaregiverRouteImport } from './routes/caregiver'
+import { Route as CookieRouteImport } from './routes/cookie'
+import { Route as DiarioRouteImport } from './routes/diario'
+import { Route as DoseDaConfermareRouteImport } from './routes/dose-da-confermare'
+import { Route as EccezioniRouteImport } from './routes/eccezioni'
+import { Route as GuidaRouteImport } from './routes/guida'
+import { Route as GuidaPubblicaRouteImport } from './routes/guida-pubblica'
+import { Route as ImpostazioniRouteImport } from './routes/impostazioni'
+import { Route as LeMieTerapieRouteImport } from './routes/le-mie-terapie'
+import { Route as LoginRouteImport } from './routes/login'
+import { Route as NotificheRouteImport } from './routes/notifiche'
+import { Route as ParametriRouteImport } from './routes/parametri'
+import { Route as PazienteRouteImport } from './routes/paziente'
+import { Route as PrezziRouteImport } from './routes/prezzi'
+import { Route as PrivacyRouteImport } from './routes/privacy'
+import { Route as RegistratiRouteImport } from './routes/registrati'
+import { Route as ResetPasswordRouteImport } from './routes/reset-password'
+import { Route as ScorteRouteImport } from './routes/scorte'
+import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
+import { Route as StoricoReportRouteImport } from './routes/storico-report'
+import { Route as TerapieRouteImport } from './routes/terapie'
+import { Route as TerminiRouteImport } from './routes/termini'
+import { Route as ApiClientErrorRouteImport } from './routes/api/client-error'
+import { Route as ApiConfigRouteImport } from './routes/api/config'
+import { Route as ApiHealthRouteImport } from './routes/api/health'
 import { Route as PazientiIndexRouteImport } from './routes/pazienti.index'
 import { Route as PazientiIdRouteImport } from './routes/pazienti.$id'
+import { Route as ApiBillingActionRouteImport } from './routes/api/billing/$action'
+import { Route as ApiBillingWebhookRouteImport } from './routes/api/billing/webhook'
+import { Route as ApiPushDispatchRouteImport } from './routes/api/push/dispatch'
 import { Route as PazientiIdIndexRouteImport } from './routes/pazienti.$id.index'
 import { Route as PazientiIdFamigliaRouteImport } from './routes/pazienti.$id.famiglia'
 
-const TerminiRoute = TerminiRouteImport.update({
-  id: '/termini',
-  path: '/termini',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const TerapieRoute = TerapieRouteImport.update({
-  id: '/terapie',
-  path: '/terapie',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const StoricoReportRoute = StoricoReportRouteImport.update({
-  id: '/storico-report',
-  path: '/storico-report',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const SitemapDotxmlRoute = SitemapDotxmlRouteImport.update({
-  id: '/sitemap.xml',
-  path: '/sitemap.xml',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ScorteRoute = ScorteRouteImport.update({
-  id: '/scorte',
-  path: '/scorte',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ResetPasswordRoute = ResetPasswordRouteImport.update({
-  id: '/reset-password',
-  path: '/reset-password',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const RegistratiRoute = RegistratiRouteImport.update({
-  id: '/registrati',
-  path: '/registrati',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const PrivacyRoute = PrivacyRouteImport.update({
-  id: '/privacy',
-  path: '/privacy',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const PrezziRoute = PrezziRouteImport.update({
-  id: '/prezzi',
-  path: '/prezzi',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const PazienteRoute = PazienteRouteImport.update({
-  id: '/paziente',
-  path: '/paziente',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ParametriRoute = ParametriRouteImport.update({
-  id: '/parametri',
-  path: '/parametri',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const NotificheRoute = NotificheRouteImport.update({
-  id: '/notifiche',
-  path: '/notifiche',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const LoginRoute = LoginRouteImport.update({
-  id: '/login',
-  path: '/login',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const LeMieTerapieRoute = LeMieTerapieRouteImport.update({
-  id: '/le-mie-terapie',
-  path: '/le-mie-terapie',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ImpostazioniRoute = ImpostazioniRouteImport.update({
-  id: '/impostazioni',
-  path: '/impostazioni',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const GuidaPubblicaRoute = GuidaPubblicaRouteImport.update({
-  id: '/guida-pubblica',
-  path: '/guida-pubblica',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const GuidaRoute = GuidaRouteImport.update({
-  id: '/guida',
-  path: '/guida',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const EccezioniRoute = EccezioniRouteImport.update({
-  id: '/eccezioni',
-  path: '/eccezioni',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const DoseDaConfermareRoute = DoseDaConfermareRouteImport.update({
-  id: '/dose-da-confermare',
-  path: '/dose-da-confermare',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const DiarioRoute = DiarioRouteImport.update({
-  id: '/diario',
-  path: '/diario',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const CookieRoute = CookieRouteImport.update({
-  id: '/cookie',
-  path: '/cookie',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const CaregiverRoute = CaregiverRouteImport.update({
-  id: '/caregiver',
-  path: '/caregiver',
+const IndexRoute = IndexRouteImport.update({
+  id: '/',
+  path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AbbonamentoRoute = AbbonamentoRouteImport.update({
@@ -153,9 +54,129 @@ const AbbonamentoRoute = AbbonamentoRouteImport.update({
   path: '/abbonamento',
   getParentRoute: () => rootRouteImport,
 } as any)
-const IndexRoute = IndexRouteImport.update({
-  id: '/',
-  path: '/',
+const CaregiverRoute = CaregiverRouteImport.update({
+  id: '/caregiver',
+  path: '/caregiver',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CookieRoute = CookieRouteImport.update({
+  id: '/cookie',
+  path: '/cookie',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DiarioRoute = DiarioRouteImport.update({
+  id: '/diario',
+  path: '/diario',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DoseDaConfermareRoute = DoseDaConfermareRouteImport.update({
+  id: '/dose-da-confermare',
+  path: '/dose-da-confermare',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const EccezioniRoute = EccezioniRouteImport.update({
+  id: '/eccezioni',
+  path: '/eccezioni',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const GuidaRoute = GuidaRouteImport.update({
+  id: '/guida',
+  path: '/guida',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const GuidaPubblicaRoute = GuidaPubblicaRouteImport.update({
+  id: '/guida-pubblica',
+  path: '/guida-pubblica',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ImpostazioniRoute = ImpostazioniRouteImport.update({
+  id: '/impostazioni',
+  path: '/impostazioni',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LeMieTerapieRoute = LeMieTerapieRouteImport.update({
+  id: '/le-mie-terapie',
+  path: '/le-mie-terapie',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LoginRoute = LoginRouteImport.update({
+  id: '/login',
+  path: '/login',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const NotificheRoute = NotificheRouteImport.update({
+  id: '/notifiche',
+  path: '/notifiche',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ParametriRoute = ParametriRouteImport.update({
+  id: '/parametri',
+  path: '/parametri',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PazienteRoute = PazienteRouteImport.update({
+  id: '/paziente',
+  path: '/paziente',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PrezziRoute = PrezziRouteImport.update({
+  id: '/prezzi',
+  path: '/prezzi',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PrivacyRoute = PrivacyRouteImport.update({
+  id: '/privacy',
+  path: '/privacy',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RegistratiRoute = RegistratiRouteImport.update({
+  id: '/registrati',
+  path: '/registrati',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ResetPasswordRoute = ResetPasswordRouteImport.update({
+  id: '/reset-password',
+  path: '/reset-password',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ScorteRoute = ScorteRouteImport.update({
+  id: '/scorte',
+  path: '/scorte',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SitemapDotxmlRoute = SitemapDotxmlRouteImport.update({
+  id: '/sitemap.xml',
+  path: '/sitemap.xml',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const StoricoReportRoute = StoricoReportRouteImport.update({
+  id: '/storico-report',
+  path: '/storico-report',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TerapieRoute = TerapieRouteImport.update({
+  id: '/terapie',
+  path: '/terapie',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TerminiRoute = TerminiRouteImport.update({
+  id: '/termini',
+  path: '/termini',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiClientErrorRoute = ApiClientErrorRouteImport.update({
+  id: '/api/client-error',
+  path: '/api/client-error',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiConfigRoute = ApiConfigRouteImport.update({
+  id: '/api/config',
+  path: '/api/config',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiHealthRoute = ApiHealthRouteImport.update({
+  id: '/api/health',
+  path: '/api/health',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PazientiIndexRoute = PazientiIndexRouteImport.update({
@@ -166,6 +187,21 @@ const PazientiIndexRoute = PazientiIndexRouteImport.update({
 const PazientiIdRoute = PazientiIdRouteImport.update({
   id: '/pazienti/$id',
   path: '/pazienti/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiBillingActionRoute = ApiBillingActionRouteImport.update({
+  id: '/api/billing/$action',
+  path: '/api/billing/$action',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiBillingWebhookRoute = ApiBillingWebhookRouteImport.update({
+  id: '/api/billing/webhook',
+  path: '/api/billing/webhook',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPushDispatchRoute = ApiPushDispatchRouteImport.update({
+  id: '/api/push/dispatch',
+  path: '/api/push/dispatch',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PazientiIdIndexRoute = PazientiIdIndexRouteImport.update({
@@ -204,8 +240,14 @@ export interface FileRoutesByFullPath {
   '/storico-report': typeof StoricoReportRoute
   '/terapie': typeof TerapieRoute
   '/termini': typeof TerminiRoute
+  '/api/client-error': typeof ApiClientErrorRoute
+  '/api/config': typeof ApiConfigRoute
+  '/api/health': typeof ApiHealthRoute
   '/pazienti/$id': typeof PazientiIdRouteWithChildren
   '/pazienti/': typeof PazientiIndexRoute
+  '/api/billing/$action': typeof ApiBillingActionRoute
+  '/api/billing/webhook': typeof ApiBillingWebhookRoute
+  '/api/push/dispatch': typeof ApiPushDispatchRoute
   '/pazienti/$id/famiglia': typeof PazientiIdFamigliaRoute
   '/pazienti/$id/': typeof PazientiIdIndexRoute
 }
@@ -234,7 +276,13 @@ export interface FileRoutesByTo {
   '/storico-report': typeof StoricoReportRoute
   '/terapie': typeof TerapieRoute
   '/termini': typeof TerminiRoute
+  '/api/client-error': typeof ApiClientErrorRoute
+  '/api/config': typeof ApiConfigRoute
+  '/api/health': typeof ApiHealthRoute
   '/pazienti': typeof PazientiIndexRoute
+  '/api/billing/$action': typeof ApiBillingActionRoute
+  '/api/billing/webhook': typeof ApiBillingWebhookRoute
+  '/api/push/dispatch': typeof ApiPushDispatchRoute
   '/pazienti/$id/famiglia': typeof PazientiIdFamigliaRoute
   '/pazienti/$id': typeof PazientiIdIndexRoute
 }
@@ -264,8 +312,14 @@ export interface FileRoutesById {
   '/storico-report': typeof StoricoReportRoute
   '/terapie': typeof TerapieRoute
   '/termini': typeof TerminiRoute
+  '/api/client-error': typeof ApiClientErrorRoute
+  '/api/config': typeof ApiConfigRoute
+  '/api/health': typeof ApiHealthRoute
   '/pazienti/$id': typeof PazientiIdRouteWithChildren
   '/pazienti/': typeof PazientiIndexRoute
+  '/api/billing/$action': typeof ApiBillingActionRoute
+  '/api/billing/webhook': typeof ApiBillingWebhookRoute
+  '/api/push/dispatch': typeof ApiPushDispatchRoute
   '/pazienti/$id/famiglia': typeof PazientiIdFamigliaRoute
   '/pazienti/$id/': typeof PazientiIdIndexRoute
 }
@@ -296,8 +350,14 @@ export interface FileRouteTypes {
     | '/storico-report'
     | '/terapie'
     | '/termini'
+    | '/api/client-error'
+    | '/api/config'
+    | '/api/health'
     | '/pazienti/$id'
     | '/pazienti/'
+    | '/api/billing/$action'
+    | '/api/billing/webhook'
+    | '/api/push/dispatch'
     | '/pazienti/$id/famiglia'
     | '/pazienti/$id/'
   fileRoutesByTo: FileRoutesByTo
@@ -326,7 +386,13 @@ export interface FileRouteTypes {
     | '/storico-report'
     | '/terapie'
     | '/termini'
+    | '/api/client-error'
+    | '/api/config'
+    | '/api/health'
     | '/pazienti'
+    | '/api/billing/$action'
+    | '/api/billing/webhook'
+    | '/api/push/dispatch'
     | '/pazienti/$id/famiglia'
     | '/pazienti/$id'
   id:
@@ -355,8 +421,14 @@ export interface FileRouteTypes {
     | '/storico-report'
     | '/terapie'
     | '/termini'
+    | '/api/client-error'
+    | '/api/config'
+    | '/api/health'
     | '/pazienti/$id'
     | '/pazienti/'
+    | '/api/billing/$action'
+    | '/api/billing/webhook'
+    | '/api/push/dispatch'
     | '/pazienti/$id/famiglia'
     | '/pazienti/$id/'
   fileRoutesById: FileRoutesById
@@ -386,164 +458,23 @@ export interface RootRouteChildren {
   StoricoReportRoute: typeof StoricoReportRoute
   TerapieRoute: typeof TerapieRoute
   TerminiRoute: typeof TerminiRoute
+  ApiClientErrorRoute: typeof ApiClientErrorRoute
+  ApiConfigRoute: typeof ApiConfigRoute
+  ApiHealthRoute: typeof ApiHealthRoute
   PazientiIdRoute: typeof PazientiIdRouteWithChildren
   PazientiIndexRoute: typeof PazientiIndexRoute
+  ApiBillingActionRoute: typeof ApiBillingActionRoute
+  ApiBillingWebhookRoute: typeof ApiBillingWebhookRoute
+  ApiPushDispatchRoute: typeof ApiPushDispatchRoute
 }
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
-    '/termini': {
-      id: '/termini'
-      path: '/termini'
-      fullPath: '/termini'
-      preLoaderRoute: typeof TerminiRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/terapie': {
-      id: '/terapie'
-      path: '/terapie'
-      fullPath: '/terapie'
-      preLoaderRoute: typeof TerapieRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/storico-report': {
-      id: '/storico-report'
-      path: '/storico-report'
-      fullPath: '/storico-report'
-      preLoaderRoute: typeof StoricoReportRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/sitemap.xml': {
-      id: '/sitemap.xml'
-      path: '/sitemap.xml'
-      fullPath: '/sitemap.xml'
-      preLoaderRoute: typeof SitemapDotxmlRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/scorte': {
-      id: '/scorte'
-      path: '/scorte'
-      fullPath: '/scorte'
-      preLoaderRoute: typeof ScorteRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/reset-password': {
-      id: '/reset-password'
-      path: '/reset-password'
-      fullPath: '/reset-password'
-      preLoaderRoute: typeof ResetPasswordRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/registrati': {
-      id: '/registrati'
-      path: '/registrati'
-      fullPath: '/registrati'
-      preLoaderRoute: typeof RegistratiRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/privacy': {
-      id: '/privacy'
-      path: '/privacy'
-      fullPath: '/privacy'
-      preLoaderRoute: typeof PrivacyRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/prezzi': {
-      id: '/prezzi'
-      path: '/prezzi'
-      fullPath: '/prezzi'
-      preLoaderRoute: typeof PrezziRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/paziente': {
-      id: '/paziente'
-      path: '/paziente'
-      fullPath: '/paziente'
-      preLoaderRoute: typeof PazienteRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/parametri': {
-      id: '/parametri'
-      path: '/parametri'
-      fullPath: '/parametri'
-      preLoaderRoute: typeof ParametriRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/notifiche': {
-      id: '/notifiche'
-      path: '/notifiche'
-      fullPath: '/notifiche'
-      preLoaderRoute: typeof NotificheRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/login': {
-      id: '/login'
-      path: '/login'
-      fullPath: '/login'
-      preLoaderRoute: typeof LoginRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/le-mie-terapie': {
-      id: '/le-mie-terapie'
-      path: '/le-mie-terapie'
-      fullPath: '/le-mie-terapie'
-      preLoaderRoute: typeof LeMieTerapieRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/impostazioni': {
-      id: '/impostazioni'
-      path: '/impostazioni'
-      fullPath: '/impostazioni'
-      preLoaderRoute: typeof ImpostazioniRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/guida-pubblica': {
-      id: '/guida-pubblica'
-      path: '/guida-pubblica'
-      fullPath: '/guida-pubblica'
-      preLoaderRoute: typeof GuidaPubblicaRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/guida': {
-      id: '/guida'
-      path: '/guida'
-      fullPath: '/guida'
-      preLoaderRoute: typeof GuidaRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/eccezioni': {
-      id: '/eccezioni'
-      path: '/eccezioni'
-      fullPath: '/eccezioni'
-      preLoaderRoute: typeof EccezioniRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/dose-da-confermare': {
-      id: '/dose-da-confermare'
-      path: '/dose-da-confermare'
-      fullPath: '/dose-da-confermare'
-      preLoaderRoute: typeof DoseDaConfermareRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/diario': {
-      id: '/diario'
-      path: '/diario'
-      fullPath: '/diario'
-      preLoaderRoute: typeof DiarioRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/cookie': {
-      id: '/cookie'
-      path: '/cookie'
-      fullPath: '/cookie'
-      preLoaderRoute: typeof CookieRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/caregiver': {
-      id: '/caregiver'
-      path: '/caregiver'
-      fullPath: '/caregiver'
-      preLoaderRoute: typeof CaregiverRouteImport
+    '/': {
+      id: '/'
+      path: '/'
+      fullPath: '/'
+      preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/abbonamento': {
@@ -553,11 +484,179 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AbbonamentoRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/': {
-      id: '/'
-      path: '/'
-      fullPath: '/'
-      preLoaderRoute: typeof IndexRouteImport
+    '/caregiver': {
+      id: '/caregiver'
+      path: '/caregiver'
+      fullPath: '/caregiver'
+      preLoaderRoute: typeof CaregiverRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/cookie': {
+      id: '/cookie'
+      path: '/cookie'
+      fullPath: '/cookie'
+      preLoaderRoute: typeof CookieRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/diario': {
+      id: '/diario'
+      path: '/diario'
+      fullPath: '/diario'
+      preLoaderRoute: typeof DiarioRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/dose-da-confermare': {
+      id: '/dose-da-confermare'
+      path: '/dose-da-confermare'
+      fullPath: '/dose-da-confermare'
+      preLoaderRoute: typeof DoseDaConfermareRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/eccezioni': {
+      id: '/eccezioni'
+      path: '/eccezioni'
+      fullPath: '/eccezioni'
+      preLoaderRoute: typeof EccezioniRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/guida': {
+      id: '/guida'
+      path: '/guida'
+      fullPath: '/guida'
+      preLoaderRoute: typeof GuidaRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/guida-pubblica': {
+      id: '/guida-pubblica'
+      path: '/guida-pubblica'
+      fullPath: '/guida-pubblica'
+      preLoaderRoute: typeof GuidaPubblicaRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/impostazioni': {
+      id: '/impostazioni'
+      path: '/impostazioni'
+      fullPath: '/impostazioni'
+      preLoaderRoute: typeof ImpostazioniRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/le-mie-terapie': {
+      id: '/le-mie-terapie'
+      path: '/le-mie-terapie'
+      fullPath: '/le-mie-terapie'
+      preLoaderRoute: typeof LeMieTerapieRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/login': {
+      id: '/login'
+      path: '/login'
+      fullPath: '/login'
+      preLoaderRoute: typeof LoginRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/notifiche': {
+      id: '/notifiche'
+      path: '/notifiche'
+      fullPath: '/notifiche'
+      preLoaderRoute: typeof NotificheRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/parametri': {
+      id: '/parametri'
+      path: '/parametri'
+      fullPath: '/parametri'
+      preLoaderRoute: typeof ParametriRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/paziente': {
+      id: '/paziente'
+      path: '/paziente'
+      fullPath: '/paziente'
+      preLoaderRoute: typeof PazienteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/prezzi': {
+      id: '/prezzi'
+      path: '/prezzi'
+      fullPath: '/prezzi'
+      preLoaderRoute: typeof PrezziRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/privacy': {
+      id: '/privacy'
+      path: '/privacy'
+      fullPath: '/privacy'
+      preLoaderRoute: typeof PrivacyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/registrati': {
+      id: '/registrati'
+      path: '/registrati'
+      fullPath: '/registrati'
+      preLoaderRoute: typeof RegistratiRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/reset-password': {
+      id: '/reset-password'
+      path: '/reset-password'
+      fullPath: '/reset-password'
+      preLoaderRoute: typeof ResetPasswordRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/scorte': {
+      id: '/scorte'
+      path: '/scorte'
+      fullPath: '/scorte'
+      preLoaderRoute: typeof ScorteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/sitemap.xml': {
+      id: '/sitemap.xml'
+      path: '/sitemap.xml'
+      fullPath: '/sitemap.xml'
+      preLoaderRoute: typeof SitemapDotxmlRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/storico-report': {
+      id: '/storico-report'
+      path: '/storico-report'
+      fullPath: '/storico-report'
+      preLoaderRoute: typeof StoricoReportRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/terapie': {
+      id: '/terapie'
+      path: '/terapie'
+      fullPath: '/terapie'
+      preLoaderRoute: typeof TerapieRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/termini': {
+      id: '/termini'
+      path: '/termini'
+      fullPath: '/termini'
+      preLoaderRoute: typeof TerminiRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/client-error': {
+      id: '/api/client-error'
+      path: '/api/client-error'
+      fullPath: '/api/client-error'
+      preLoaderRoute: typeof ApiClientErrorRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/config': {
+      id: '/api/config'
+      path: '/api/config'
+      fullPath: '/api/config'
+      preLoaderRoute: typeof ApiConfigRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/health': {
+      id: '/api/health'
+      path: '/api/health'
+      fullPath: '/api/health'
+      preLoaderRoute: typeof ApiHealthRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/pazienti/': {
@@ -572,6 +671,27 @@ declare module '@tanstack/react-router' {
       path: '/pazienti/$id'
       fullPath: '/pazienti/$id'
       preLoaderRoute: typeof PazientiIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/billing/$action': {
+      id: '/api/billing/$action'
+      path: '/api/billing/$action'
+      fullPath: '/api/billing/$action'
+      preLoaderRoute: typeof ApiBillingActionRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/billing/webhook': {
+      id: '/api/billing/webhook'
+      path: '/api/billing/webhook'
+      fullPath: '/api/billing/webhook'
+      preLoaderRoute: typeof ApiBillingWebhookRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/push/dispatch': {
+      id: '/api/push/dispatch'
+      path: '/api/push/dispatch'
+      fullPath: '/api/push/dispatch'
+      preLoaderRoute: typeof ApiPushDispatchRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/pazienti/$id/': {
@@ -630,8 +750,14 @@ const rootRouteChildren: RootRouteChildren = {
   StoricoReportRoute: StoricoReportRoute,
   TerapieRoute: TerapieRoute,
   TerminiRoute: TerminiRoute,
+  ApiClientErrorRoute: ApiClientErrorRoute,
+  ApiConfigRoute: ApiConfigRoute,
+  ApiHealthRoute: ApiHealthRoute,
   PazientiIdRoute: PazientiIdRouteWithChildren,
   PazientiIndexRoute: PazientiIndexRoute,
+  ApiBillingActionRoute: ApiBillingActionRoute,
+  ApiBillingWebhookRoute: ApiBillingWebhookRoute,
+  ApiPushDispatchRoute: ApiPushDispatchRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

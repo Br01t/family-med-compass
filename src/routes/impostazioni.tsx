@@ -2,24 +2,27 @@ import { useEffect, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { BookOpen, ShieldCheck, FileText, Cookie, Mail, ChevronRight, Shield, Download, Trash2, AlertTriangle, PieChart, Activity, Package, NotebookPen, Wrench, Sliders, Sparkles } from "lucide-react";
-import { supabase } from "@/lib/supabase";
-import { signUpUser } from "@/lib/auth-service";
 import { AppShell } from "@/components/AppShell";
 import { PatientShell } from "@/components/PatientShell";
 import { FamilyInviteCard } from "@/components/FamilyInviteCard";
+import { MedicalProfileCard } from "@/components/MedicalProfileCard";
 import { AccountDataCard } from "@/components/AccountDataCard";
 import { CaregiverProfileCard } from "@/components/CaregiverProfileCard";
+import { PushCard } from "@/components/PushCard";
 import { MfaSecurityCard } from "@/components/MfaSecurityCard";
 import { Button } from "@/components/ui/button";
-import { Label } from "@/components/ui/label";
-import { Input } from "@/components/ui/input";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { useFamilyMed, useFamilyMedAuth } from "@/lib/store";
-import { type Role } from "@/lib/mock-data";
 import { useFeatureToggles, type FeatureKey } from "@/lib/feature-toggles";
 import { PLAN_LIMITS } from "@/lib/subscription";
 import { LEGAL_CONTACT } from "@/lib/legal-contact";
+import {
+  activeConsent,
+  CONSENTS_CHANGED_EVENT,
+  fetchMyConsents,
+  revokeHealthConsent,
+  type ConsentRow,
+} from "@/lib/consents";
 import { logger } from "@/lib/logger";
 
 export const Route = createFileRoute("/impostazioni")({
@@ -28,41 +31,7 @@ export const Route = createFileRoute("/impostazioni")({
 });
 
 function SettingsPage() {
-  const { data, user, userProfile, loadingAuth, logout } = useFamilyMed();
-  const [activeTab, setActiveTab] = useState<"login" | "register">("login");
-
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [name, setName] = useState("");
-  const [role, setRoleState] = useState<Role>("caregiver");
-  const [submitting, setSubmitting] = useState(false);
-
-  const handleLogin = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!supabase) return;
-    setSubmitting(true);
-    try {
-      const { error } = await supabase.auth.signInWithPassword({ email, password });
-      if (error) throw error;
-      toast.success("Accesso effettuato con successo!");
-      setEmail(""); setPassword("");
-    } catch (error: any) {
-      toast.error("Errore durante l'accesso", { description: error.message });
-    } finally { setSubmitting(false); }
-  };
-
-  const handleRegister = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setSubmitting(true);
-    try {
-      await signUpUser({ email, password, name, role });
-      toast.success("Registrazione completata!");
-      setEmail(""); setPassword(""); setName("");
-    } catch (error: any) {
-      toast.error("Errore durante la registrazione", { description: error.message });
-    } finally { setSubmitting(false); }
-  };
-
+  const { data, user, userProfile, loadingAuth, logout, isPrimaryCaregiverOf } = useFamilyMed();
   const isPatient = userProfile?.role === "paziente";
 
   if (loadingAuth) {
@@ -75,7 +44,7 @@ function SettingsPage() {
 
   // Vista paziente: profilo + inviti famiglia + installazione app.
   if (isPatient && user && userProfile) {
-    const myPatient = data.patients[0];
+    const myPatient = data.patients.find((p) => p.userId === user.id) ?? data.patients[0];
     return (
       <PatientShell title="Impostazioni" subtitle="Il tuo account e l'app">
         <div className="space-y-4">
@@ -93,8 +62,13 @@ function SettingsPage() {
               </Button>
             </div>
           </section>
-          {myPatient && <FamilyInviteCard patientId={myPatient.id} />}
+          {myPatient && <FamilyInviteCard patient={myPatient} />}
+          {myPatient && (
+            <MedicalProfileCard patientId={myPatient.id} isPrimary={isPrimaryCaregiverOf(myPatient.id)} />
+          )}
+          <SubscriptionCard isPatient />
           <GdprConsentCard userId={user?.id} />
+          <PushCard />
           <InstallCard />
           <AccountDataCard />
           <MfaSecurityCard />
@@ -125,44 +99,16 @@ function SettingsPage() {
               </Button>
             </div>
           ) : (
-            <div className="mt-4">
-              <div className="flex gap-2 p-1 bg-muted rounded-xl mb-4">
-                <button type="button" onClick={() => setActiveTab("login")}
-                  className={`flex-1 py-2 text-xs font-bold rounded-lg transition-all ${activeTab === "login" ? "bg-background shadow-sm text-foreground" : "text-muted-foreground"}`}>
-                  Accedi
-                </button>
-                <button type="button" onClick={() => setActiveTab("register")}
-                  className={`flex-1 py-2 text-xs font-bold rounded-lg transition-all ${activeTab === "register" ? "bg-background shadow-sm text-foreground" : "text-muted-foreground"}`}>
-                  Registrati
-                </button>
-              </div>
-              {activeTab === "login" ? (
-                <form onSubmit={handleLogin} className="space-y-3">
-                  <div><Label htmlFor="login-email">Email</Label>
-                    <Input id="login-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} required className="mt-1" /></div>
-                  <div><Label htmlFor="login-password">Password</Label>
-                    <Input id="login-password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} required className="mt-1" /></div>
-                  <Button type="submit" className="w-full mt-2" disabled={submitting}>{submitting ? "Accesso..." : "Accedi"}</Button>
-                </form>
-              ) : (
-                <form onSubmit={handleRegister} className="space-y-3">
-                  <div><Label htmlFor="reg-name">Nome completo</Label>
-                    <Input id="reg-name" value={name} onChange={(e) => setName(e.target.value)} required className="mt-1" /></div>
-                  <div><Label htmlFor="reg-email">Email</Label>
-                    <Input id="reg-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} required className="mt-1" /></div>
-                  <div><Label htmlFor="reg-password">Password</Label>
-                    <Input id="reg-password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} required placeholder="Almeno 6 caratteri" className="mt-1" /></div>
-                  <div><Label htmlFor="reg-role">Ruolo</Label>
-                    <Select value={role} onValueChange={(v) => setRoleState(v as Role)}>
-                      <SelectTrigger id="reg-role" className="mt-1"><SelectValue /></SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="caregiver">Caregiver (Famigliare)</SelectItem>
-                        <SelectItem value="paziente">Paziente</SelectItem>
-                      </SelectContent>
-                    </Select></div>
-                  <Button type="submit" className="w-full mt-2" disabled={submitting}>{submitting ? "Creazione..." : "Registrati e Accedi"}</Button>
-                </form>
-              )}
+            <div className="mt-4 grid gap-2">
+              <p className="text-sm text-muted-foreground">
+                Accedi o crea un account per salvare i dati e condividerli con la famiglia.
+              </p>
+              <Button asChild>
+                <Link to="/login">Accedi</Link>
+              </Button>
+              <Button asChild variant="outline">
+                <Link to="/registrati">Registrati</Link>
+              </Button>
             </div>
           )}
         </section>
@@ -172,6 +118,8 @@ function SettingsPage() {
         {user && userProfile && <CaregiverProfileCard />}
 
         <FeatureTogglesCard />
+
+        <PushCard />
 
         <InstallCard />
 
@@ -239,37 +187,45 @@ function SettingsPage() {
 /* ---------------- Privacy & Consensi (GDPR) ---------------- */
 
 function GdprConsentCard({ userId }: { userId?: string }) {
-  const [consents, setConsents] = useState<{ kind: string; granted: boolean; updated_at: string }[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [consents, setConsents] = useState<ConsentRow[]>([]);
+  const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
+  const [confirming, setConfirming] = useState(false);
+  const [revoking, setRevoking] = useState(false);
 
   useEffect(() => {
     if (!userId) return;
-    async function loadConsents() {
+    const load = async () => {
       try {
-        const { supabase } = await import("@/lib/supabase");
-        const { data, error } = await supabase
-          .from("user_consents")
-          .select("kind, granted, updated_at")
-          .eq("user_id", userId);
-        if (error) {
-          // Tabella potrebbe non esistere ancora prima delle migration
-          if (error.code !== "42P01") logger.warn("Load consents:", error);
-          setConsents([]);
-        } else {
-          setConsents(data || []);
-        }
+        setConsents(await fetchMyConsents(userId));
+        setStatus("ready");
       } catch (e) {
-        logger.warn("Consents fetch exception:", e);
-      } finally {
-        setLoading(false);
+        logger.warn("Consensi non disponibili:", e);
+        setStatus("error");
       }
-    }
-    loadConsents();
+    };
+    void load();
+    window.addEventListener(CONSENTS_CHANGED_EVENT, load);
+    return () => window.removeEventListener(CONSENTS_CHANGED_EVENT, load);
   }, [userId]);
 
-  const hasHealthConsent = consents.some((c) => c.kind === "health_data" && c.granted);
-  const hasTermsConsent = consents.some((c) => c.kind === "terms_privacy" && c.granted);
-  const healthConsentDate = consents.find((c) => c.kind === "health_data")?.updated_at;
+  const terms = activeConsent(consents, "terms_privacy");
+  const health = activeConsent(consents, "health_data");
+  const date = (row: ConsentRow) => new Date(row.granted_at).toLocaleDateString("it-IT");
+
+  async function handleRevoke() {
+    setRevoking(true);
+    try {
+      await revokeHealthConsent();
+      setConfirming(false);
+      toast.success("Consenso revocato", {
+        description: "Le funzioni sulle terapie restano bloccate finché non lo presti di nuovo.",
+      });
+    } catch {
+      toast.error("Revoca non riuscita", { description: "Controlla la connessione e riprova." });
+    } finally {
+      setRevoking(false);
+    }
+  }
 
   return (
     <section className="rounded-3xl border border-border/60 bg-card p-4 shadow-card sm:p-6">
@@ -281,37 +237,64 @@ function GdprConsentCard({ userId }: { userId?: string }) {
         Stato dei consensi prestati ai sensi del Regolamento UE 2016/679.
       </p>
 
-      {loading ? (
+      {status === "loading" && (
         <p className="mt-4 text-xs text-muted-foreground">Caricamento consensi...</p>
-      ) : (
+      )}
+      {status === "error" && (
+        <p className="mt-4 text-xs text-destructive">
+          Non è stato possibile leggere i consensi. Riprova più tardi.
+        </p>
+      )}
+      {status === "ready" && (
         <div className="mt-4 space-y-3">
-          <div className="flex items-center justify-between rounded-2xl border border-border/50 bg-surface p-3 text-xs">
-            <div>
-              <p className="font-bold text-foreground">Termini & Informativa Privacy</p>
-              <p className="text-muted-foreground">Accettati per la fruizione del servizio</p>
+          {[
+            { label: "Termini & Informativa Privacy", row: terms },
+            { label: "Consenso Dati Sanitari (Art. 9.2.a)", row: health },
+          ].map(({ label, row }) => (
+            <div
+              key={label}
+              className="flex items-center justify-between gap-3 rounded-2xl border border-border/50 bg-surface p-3 text-xs"
+            >
+              <div>
+                <p className="font-bold text-foreground">{label}</p>
+                <p className="text-muted-foreground">
+                  {row ? `Prestato il ${date(row)}` : "Nessun consenso attivo registrato"}
+                </p>
+              </div>
+              <span className={`font-semibold ${row ? "text-success" : "text-destructive"}`}>
+                {row ? "✓ Attivo" : "Mancante"}
+              </span>
             </div>
-            <span className={`font-semibold ${hasTermsConsent ? "text-success" : "text-muted-foreground"}`}>
-              {hasTermsConsent ? "✓ Accettati" : "Registrati alla creazione"}
-            </span>
-          </div>
+          ))}
 
-          <div className="flex items-center justify-between rounded-2xl border border-border/50 bg-surface p-3 text-xs">
-            <div>
-              <p className="font-bold text-foreground">Consenso Dati Sanitari (Art. 9.2.a)</p>
-              <p className="text-muted-foreground">
-                {healthConsentDate
-                  ? `Prestato il ${new Date(healthConsentDate).toLocaleDateString("it-IT")}`
-                  : "Trattamento limitato all'erogazione promemoria"}
+          {health && !confirming && (
+            <Button variant="outline" size="sm" onClick={() => setConfirming(true)}>
+              Revoca il consenso ai dati sanitari
+            </Button>
+          )}
+          {health && confirming && (
+            <div className="rounded-2xl border border-destructive/40 p-3 text-xs">
+              <p>
+                Non potrai più usare terapie, dosi e parametri finché non presti di nuovo il consenso.
+                Smetti di ricevere promemoria e avvisi. I dati già salvati restano finché non li elimini: per
+                cancellarli usa "Gestione dati account" qui sotto.
               </p>
+              <div className="mt-3 flex gap-2">
+                <Button size="sm" variant="destructive" onClick={handleRevoke} disabled={revoking}>
+                  {revoking ? "Revoca…" : "Conferma revoca"}
+                </Button>
+                <Button size="sm" variant="ghost" onClick={() => setConfirming(false)}>
+                  Annulla
+                </Button>
+              </div>
             </div>
-            <span className={`font-semibold ${hasHealthConsent ? "text-success" : "text-primary"}`}>
-              {hasHealthConsent ? "✓ Concesso" : "Attivo (Art. 9)"}
-            </span>
-          </div>
+          )}
 
           <div className="mt-4 rounded-2xl border border-primary/20 bg-primary-soft/30 p-3 text-xs text-muted-foreground">
             <p>
-              Puoi esercitare in ogni momento il <strong>Diritto alla Portabilità (Art. 20)</strong> o il <strong>Diritto all'Oblio (Art. 17)</strong> dal pannello "Gestione dati account" qui sotto.
+              Puoi esercitare in ogni momento il <strong>Diritto alla Portabilità (Art. 20)</strong>{" "}
+              o il <strong>Diritto all'Oblio (Art. 17)</strong> dal pannello "Gestione dati account"
+              qui sotto.
             </p>
           </div>
         </div>
@@ -522,7 +505,7 @@ function FeatureTogglesCard() {
   );
 }
 
-function SubscriptionCard() {
+function SubscriptionCard({ isPatient = false }: { isPatient?: boolean }) {
   const { subscriptionPlan } = useFamilyMedAuth();
   const plan = PLAN_LIMITS[subscriptionPlan];
 
@@ -538,7 +521,7 @@ function SubscriptionCard() {
         </span>
       </div>
       <p className="mt-2 text-sm text-muted-foreground">
-        Gestisci fino a <strong className="text-foreground">{plan.maxPatients} {plan.maxPatients === 1 ? "paziente" : "pazienti"}</strong> e fino a <strong className="text-foreground">{plan.maxCaregiversPerPatient} {plan.maxCaregiversPerPatient === 1 ? "persona" : "persone"}</strong> per paziente.
+        {isPatient ? "Puoi essere seguito da" : <>Gestisci fino a <strong className="text-foreground">{plan.maxPatients} {plan.maxPatients === 1 ? "paziente" : "pazienti"}</strong> e</>} fino a <strong className="text-foreground">{plan.maxCaregiversPerPatient} {plan.maxCaregiversPerPatient === 1 ? "persona" : "persone"}</strong>{isPatient ? "." : " per paziente."}
       </p>
       <div className="mt-4">
         <Button asChild className="w-full font-bold rounded-xl gap-2">

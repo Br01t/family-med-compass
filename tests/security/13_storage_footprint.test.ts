@@ -5,7 +5,7 @@ import { createAndAuthenticateUser, getAdminClient } from "../fixtures/seed-test
 /**
  * Impronta sul database (piano Free di Supabase, 500 MB):
  *  - il registro audit delle DOSI si scrive solo per i pazienti con piano Max (è una funzione Max);
- *  - le modifiche alle terapie restano registrate per tutti i piani;
+ *  - idem per le modifiche alle terapie;
  *  - le notifiche vengono eliminate dopo 14 giorni.
  */
 const stamp = Date.now();
@@ -31,10 +31,10 @@ async function scenario(plan: "free" | "max", label: string) {
   expect((await admin.from("events").update({ status: "taken" }).eq("id", eid)).error).toBeNull();
   expect((await admin.from("therapies").update({ name: "Aspirina 100" }).eq("id", tid)).error).toBeNull();
 
-  const { data } = await admin.from("audit_log").select("table_name, record_id").in("record_id", [eid, tid]);
+  const { data } = await admin.from("audit_log").select("record_id, entity_id").eq("patient_id", pid);
   return {
     eventRows: (data ?? []).filter((r) => r.record_id === eid),
-    therapyRows: (data ?? []).filter((r) => r.record_id === tid),
+    therapyRows: (data ?? []).filter((r) => r.entity_id === tid),
   };
 }
 
@@ -49,10 +49,10 @@ afterAll(async () => {
 });
 
 describe("Registro audit e piani", () => {
-  it("Free: il cambio di stato di una dose NON scrive audit, ma la modifica della terapia sì", async () => {
+  it("Free: il cambio di stato di una dose e la modifica della terapia NON scrivono nel registro", async () => {
     const r = await scenario("free", "free");
     expect(r.eventRows).toHaveLength(0);
-    expect(r.therapyRows.length).toBeGreaterThanOrEqual(1);
+    expect(r.therapyRows).toHaveLength(0);
   });
 
   it("Max: il cambio di stato di una dose viene registrato (il registro attività è del piano Max)", async () => {

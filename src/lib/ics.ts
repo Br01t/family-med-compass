@@ -1,3 +1,4 @@
+import { doseUnits } from "./therapy";
 // Generatore ICS (RFC 5545) per esportare terapie come eventi RICORRENTI
 // (un solo VEVENT per orario, con RRULE) da aggiungere al calendario nativo
 // di iOS / Android / Google. Il calendario del sistema gestisce da solo
@@ -112,7 +113,7 @@ export function therapyToIcs(
 
   const descLines = [
     `Farmaco: ${therapy.name} ${therapy.dosage}`,
-    `Quantità: ${therapy.quantity} unità`,
+    `Quantità: ${doseUnits(therapy.quantity)}`,
     `Paziente: ${patient.name}`,
     therapy.notes ? `Note: ${therapy.notes}` : null,
     "",
@@ -250,7 +251,7 @@ function googleCalendarUrl(
 
   const details = [
     `Farmaco: ${therapy.name} ${therapy.dosage}`,
-    `Quantità: ${therapy.quantity} unità`,
+    `Quantità: ${doseUnits(therapy.quantity)}`,
     `Paziente: ${patient.name}`,
     therapy.notes ? `Note: ${therapy.notes}` : null,
     "",

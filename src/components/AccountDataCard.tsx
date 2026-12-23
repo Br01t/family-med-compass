@@ -1,3 +1,4 @@
+import { billingRequest, isLive, type MySubscription } from "@/lib/billing-client";
 import { useState } from "react";
 import { Download, Trash2, AlertTriangle, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
@@ -38,7 +39,10 @@ export function AccountDataCard() {
       let exportPayload: any = null;
       if (supabase && user) {
         const { data, error } = await supabase.rpc("export_my_data");
-        if (!error && data) {
+        // Niente ripiego sui dati in memoria: sarebbe un'esportazione incompleta (art. 20)
+        // presentata come completa.
+        if (error) throw error;
+        if (data) {
           exportPayload = data;
           supabase.rpc("log_gdpr_event", { _action: "data_exported" }).then(
             () => {},
@@ -91,12 +95,23 @@ export function AccountDataCard() {
         } catch {
           // best-effort
         }
+        // Prima si chiude l'abbonamento: senza account non potresti più farlo tu, e gli
+        // addebiti continuerebbero. Se è attivo la chiusura DEVE riuscire (il database rifiuta
+        // comunque di eliminare chi sta pagando); altrimenti serve solo ad annullare eventuali
+        // pagamenti lasciati aperti in un'altra scheda, e non blocca il diritto all'oblio.
+        const { data: subscription } = await supabase
+          .from("billing_subscriptions")
+          .select("status")
+          .eq("user_id", user.id)
+          .maybeSingle();
+        const closing = billingRequest("close");
+        if (isLive(subscription as MySubscription | null)) await closing;
+        else await closing.catch(() => undefined);
         await purgeOwnedTherapyPhotos(supabase, user.id);
         await purgeOwnCaregiverAvatar(supabase, user.id);
         const { error } = await supabase.rpc("delete_my_account");
-        if (error) {
-          logger.warn("Delete account RPC warning:", error);
-        }
+        // Mai dire "eliminato" se il database ha rifiutato (art. 17).
+        if (error) throw error;
         try {
           await supabase.auth.signOut({ scope: "global" });
         } catch {
@@ -163,7 +178,7 @@ export function AccountDataCard() {
                 Azione irreversibile.{" "}
                 {userProfile?.role === "paziente"
                   ? "Verranno cancellati profilo, terapie, eventi, notifiche e collegamenti con i caregiver."
-                  : "Verranno cancellati profilo, notifiche e collegamenti con i pazienti gestiti. I pazienti che gestivi in autonomia (senza account proprio) e non condivisi con altri caregiver verranno rimossi."}
+                  : "Verranno cancellati profilo, notifiche e collegamenti con i pazienti gestiti. I pazienti che hai creato tu vengono eliminati con tutto il loro storico, anche per gli altri familiari del gruppo: se devono restare, falli prima ricreare da un altro caregiver."}
               </p>
             </div>
           </div>

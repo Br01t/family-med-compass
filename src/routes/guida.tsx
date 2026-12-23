@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { AppShell } from "@/components/AppShell";
+import { RoleShell } from "@/components/RoleShell";
 import { GuidaContent } from "@/components/guida/GuidaContent";
 
 export const Route = createFileRoute("/guida")({
@@ -18,11 +18,11 @@ export const Route = createFileRoute("/guida")({
 
 function GuidaPage() {
   return (
-    <AppShell
+    <RoleShell
       title="Guida all'app"
       subtitle="Come funziona FamilyMed — tutto quello che devi sapere"
     >
       <GuidaContent />
-    </AppShell>
+    </RoleShell>
   );
 }

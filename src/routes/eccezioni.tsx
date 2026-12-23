@@ -1,3 +1,4 @@
+import { formatUnits } from "@/lib/therapy";
 import { useState, useMemo } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import {
@@ -23,7 +24,7 @@ import { AppShell } from "@/components/AppShell";
 import { SecondaryCaregiverNotice } from "@/components/SecondaryCaregiverNotice";
 import { Button } from "@/components/ui/button";
 import { useFamilyMed } from "@/lib/store";
-import { adjustStockManually } from "@/lib/supabase-service";
+import { changeTherapyStock } from "@/lib/supabase-service";
 import { cn } from "@/lib/utils";
 import { useFeatureToggles } from "@/lib/feature-toggles";
 import { DisabledFeatureBanner } from "@/components/DisabledFeatureBanner";
@@ -67,8 +68,8 @@ const GUIDES: Guide[] = [
     steps: [
       { text: "Vai alla pagina Terapie", link: { label: "Apri Terapie →", to: "/terapie" } },
       { text: "Seleziona la terapia da sospendere" },
-      { text: "Premi il pulsante 'Sospendi' (la terapia viene messa in pausa: niente promemoria, niente dosi nel calendario)" },
-      { text: "Quando il periodo è finito, torna su Terapie e premi 'Riattiva'" },
+      { text: "Premi il pulsante di accensione in alto a destra (la terapia viene messa in pausa: niente promemoria, niente dosi nel calendario)" },
+      { text: "Quando il periodo è finito, torna su Terapie e premi di nuovo lo stesso pulsante" },
     ],
     note: "Le dosi sospese non vengono conteggiate come dimenticate nell'aderenza.",
   },
@@ -83,9 +84,9 @@ const GUIDES: Guide[] = [
       { text: "Vai alla pagina Terapie", link: { label: "Apri Terapie →", to: "/terapie" } },
       { text: "Seleziona la terapia e scegli 'Modifica'" },
       { text: "Aggiorna la quantità per dose (campo Quantità) o gli orari di somministrazione" },
-      { text: "Salva le modifiche: il calendario si aggiorna automaticamente dal giorno successivo" },
+      { text: "Salva le modifiche: orari e promemoria si aggiornano subito" },
     ],
-    note: "Se il medico ha cambiato il farmaco completamente, crea una nuova terapia e disattiva quella vecchia.",
+    note: "Se il medico ha cambiato il farmaco completamente, crea una nuova terapia e interrompi quella vecchia.",
   },
   {
     id: "interruzione-definitiva",
@@ -96,10 +97,10 @@ const GUIDES: Guide[] = [
     bgGradient: "from-red-500/10 to-rose-500/5",
     steps: [
       { text: "Vai alla pagina Terapie", link: { label: "Apri Terapie →", to: "/terapie" } },
-      { text: "Seleziona la terapia e scegli 'Disattiva'" },
+      { text: "Sulla terapia premi 'Interrompi'" },
       { text: "La terapia viene archiviata: nessun promemoria futuro, ma lo storico rimane consultabile" },
     ],
-    note: "Se si tratta di una sospensione temporanea, usa invece il pulsante 'Sospendi'.",
+    note: "Se si tratta di una sospensione temporanea, usa invece il pulsante di accensione.",
   },
   {
     id: "farmaco-esaurito",
@@ -124,7 +125,7 @@ const GUIDES: Guide[] = [
     bgGradient: "from-blue-600/10 to-indigo-500/5",
     steps: [
       { text: "Vai alla pagina Terapie", link: { label: "Apri Terapie →", to: "/terapie" } },
-      { text: "Per ogni terapia attiva, premi 'Sospendi' — in ospedale la somministrazione è gestita dai medici" },
+      { text: "Per ogni terapia attiva, premi il pulsante di accensione per sospenderla — in ospedale la somministrazione è gestita dai medici" },
       { text: "Usa la sezione 'Scala scorte' (qui sopra) per le dosi somministrate dall'ospedale, se vuoi mantenere il conteggio aggiornato" },
       { text: "Alla dimissione, vai su Terapie e riattiva tutte le terapie una per una" },
     ],
@@ -143,7 +144,7 @@ const GUIDES: Guide[] = [
         text: "Crea una nuova terapia con il farmaco sostitutivo (stesso dosaggio, stessi orari)",
         link: { label: "Apri Terapie →", to: "/terapie" },
       },
-      { text: "Quando la sostituzione è terminata: disattiva la terapia sostitutiva e riattiva l'originale" },
+      { text: "Quando la sostituzione è terminata: interrompi la terapia sostitutiva e riattiva l'originale" },
     ],
     note: "Tenere le due terapie separate permette di avere lo storico completo sia del farmaco originale sia del sostitutivo.",
   },
@@ -218,8 +219,9 @@ function GuideCard({ guide }: { guide: Guide }) {
 
 /* ─── Pagina principale ────────────────────────────────────────────────── */
 
+/** Verifica se la sezione è attiva. Il contenuto è un componente a parte perché
+ *  React non ammette hook dopo un `return` condizionale. */
 function ExceptionsPage() {
-  const { data, updateTherapy, isPrimaryCaregiverOf, isSecondaryCaregiverOf } = useFamilyMed();
   const { toggles } = useFeatureToggles();
 
   if (!toggles.eccezioni) {
@@ -230,8 +232,17 @@ function ExceptionsPage() {
     );
   }
 
+
+  return <ExceptionsPageContent />;
+}
+
+function ExceptionsPageContent() {
+  const { data, retryDataLoad, isPrimaryCaregiverOf, isSecondaryCaregiverOf } = useFamilyMed();
+
   const patients = data.patients;
-  const [selectedPatientId, setSelectedPatientId] = useState(patients[0]?.id ?? "");
+  const [chosenId, setSelectedPatientId] = useState("");
+  // I pazienti arrivano dopo il primo disegno: finché non si sceglie vale il primo.
+  const selectedPatientId = chosenId || (patients[0]?.id ?? "");
   const [selectedTherapyId, setSelectedTherapyId] = useState("");
   const [quantity, setQuantity] = useState(1);
   const [loading, setLoading] = useState(false);
@@ -268,20 +279,18 @@ function ExceptionsPage() {
     setLoading(true);
     setLastSuccess(null);
     try {
-      const { newPillsRemaining } = await adjustStockManually(
-        selectedTherapyId,
-        quantity,
-        "manual_loss",
-      );
-      // Sincronizza lo stato locale nel store
-      await updateTherapy(selectedTherapyId, { pillsRemaining: newPillsRemaining });
+      const newPillsRemaining = await changeTherapyStock(selectedTherapyId, {
+        removeUnits: quantity,
+        reason: "manual_loss",
+      });
+      retryDataLoad();
       setLastSuccess({
         therapyName: selectedTherapy.name,
         delta: quantity,
         newValue: newPillsRemaining,
       });
       toast.success("Scorte aggiornate", {
-        description: `${selectedTherapy.name}: −${quantity} dose${quantity > 1 ? "i" : "e"} → residue: ${newPillsRemaining}`,
+        description: `${selectedTherapy.name}: −${formatUnits(quantity)} unità, ne restano ${formatUnits(newPillsRemaining)}`,
       });
       setQuantity(1);
     } catch (err: any) {
@@ -418,7 +427,7 @@ function ExceptionsPage() {
                       <option key={t.id} value={t.id}>
                         {t.name}
                         {t.dosage ? ` — ${t.dosage}` : ""}
-                        {" "}(scorte: {t.pillsRemaining})
+                        {" "}(scorte: {formatUnits(t.pillsRemaining)})
                       </option>
                     ))}
                   </select>
@@ -467,7 +476,7 @@ function ExceptionsPage() {
                 </button>
                 {selectedTherapy && (
                   <span className="text-xs text-muted-foreground">
-                    di {selectedTherapy.pillsRemaining} disponibili
+                    di {formatUnits(selectedTherapy.pillsRemaining)} disponibili
                   </span>
                 )}
               </div>
@@ -479,7 +488,7 @@ function ExceptionsPage() {
                 <AlertTriangle className="size-4 flex-shrink-0 text-warning" />
                 <span className="text-foreground">
                   <strong>{selectedTherapy.name}</strong>:{" "}
-                  {selectedTherapy.pillsRemaining} → {Math.max(0, selectedTherapy.pillsRemaining - quantity)} dosi residue
+                  {formatUnits(selectedTherapy.pillsRemaining)} → {formatUnits(Math.max(0, selectedTherapy.pillsRemaining - quantity))} unità rimaste
                   {selectedTherapy.pillsRemaining - quantity < 0 && (
                     <span className="ml-1 text-xs text-destructive font-semibold">(scorte azzerabili, il minimo è 0)</span>
                   )}

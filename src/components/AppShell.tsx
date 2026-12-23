@@ -1,5 +1,6 @@
+import { useIsMobile } from "@/hooks/use-mobile";
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
-import type { ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import {
   Activity,
   AlertTriangle,
@@ -43,7 +44,7 @@ const nav = [
   { title: "Dashboard", url: "/caregiver", icon: LayoutDashboard },
   { title: "Pazienti", url: "/pazienti", icon: Users },
   { title: "Terapie", url: "/terapie", icon: Pill },
-  { title: "Dose da confermare", url: "/dose-da-confermare", icon: AlertTriangle },
+  { title: "Dosi da confermare", url: "/dose-da-confermare", icon: AlertTriangle },
   { title: "Storico & Report", url: "/storico-report", icon: PieChart },
   { title: "Parametri vitali", url: "/parametri", icon: Activity },
   { title: "Diario benessere", url: "/diario", icon: NotebookPen },
@@ -249,13 +250,21 @@ export function AppShell({
   children: ReactNode;
 }) {
   const { dataLoadError, retryDataLoad } = useFamilyMed();
-  const now = new Date();
-  const dateStr = now.toLocaleDateString("it-IT", {
+  const isMobile = useIsMobile();
+  // Ora e data solo nel browser: il server lavora in UTC e React scartava la pagina
+  // ricevuta a ogni apertura per la differenza. Si aggiorna ogni 30 secondi.
+  const [now, setNow] = useState<Date | null>(null);
+  useEffect(() => {
+    setNow(new Date());
+    const id = window.setInterval(() => setNow(new Date()), 30_000);
+    return () => window.clearInterval(id);
+  }, []);
+  const dateStr = now?.toLocaleDateString("it-IT", {
     weekday: "long",
     day: "numeric",
     month: "long",
   });
-  const timeStr = now.toLocaleTimeString("it-IT", {
+  const timeStr = now?.toLocaleTimeString("it-IT", {
     hour: "2-digit",
     minute: "2-digit",
   });
@@ -290,7 +299,7 @@ export function AppShell({
                       {timeStr} · <span className="text-success">Live</span>
                     </p>
                   </div>
-                  {actions}
+                  {!isMobile && actions}
                 </div>
               </div>
             </div>
@@ -312,6 +321,8 @@ export function AppShell({
                 </Button>
               </div>
             )}
+            {/* su telefono l'intestazione non ha spazio: le azioni della pagina stanno qui */}
+            {isMobile && actions && <div className="mb-5 [&_button]:w-full [&_a]:w-full">{actions}</div>}
             {children}
           </main>
           <AppFooter />

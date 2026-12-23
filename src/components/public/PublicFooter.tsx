@@ -96,7 +96,7 @@ export function PublicFooter() {
                   className="inline-flex items-center gap-1.5 text-stone-600 hover:text-emerald-800 transition-colors"
                 >
                   <Mail className="size-3.5 shrink-0 text-emerald-700" />
-                  <span>Privacy & DPO</span>
+                  <span>Privacy</span>
                 </a>
               </li>
             </ul>

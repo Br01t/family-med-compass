@@ -54,5 +54,5 @@ In locale le email non escono: arrivano in Mailpit, `http://127.0.0.1:54324`.
 ## Da sapere
 - Alcuni antivirus/servizi di posta aprono in automatico i link delle email e li "consumano": l'utente vedrebbe
   "Attendo il link di recupero". In quel caso basta richiedere un nuovo link.
-- La lunghezza minima della password è 6 caratteri (nel modulo di reset e nella configurazione Supabase):
-  conviene alzarla.
+- L'app richiede password di almeno 8 caratteri con lettere e numeri (`src/lib/password.ts`). Imposta la stessa
+  regola online in Authentication -> Sign In / Providers -> Email, altrimenti dalle API se ne accettano di più deboli.

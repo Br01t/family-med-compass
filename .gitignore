@@ -34,3 +34,5 @@ dist-ssr
 .env.*
 !.env.example
 .env.development.local
+test-results
+playwright-report

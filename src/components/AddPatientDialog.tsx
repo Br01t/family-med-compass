@@ -1,3 +1,4 @@
+import { errorText } from "@/lib/utils";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -25,7 +26,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { useFamilyMed } from "@/lib/store";
 import { getPlanLimits } from "@/lib/subscription";
 import { UpgradeModal } from "@/components/UpgradeModal";
-import { recordCaregiverAuthorization } from "@/lib/supabase-service";
+import { recordCaregiverAuthorization, setDoseReminder } from "@/lib/supabase-service";
 import { logger } from "@/lib/logger";
 
 const currentYear = new Date().getFullYear();
@@ -38,6 +39,7 @@ const schema = z.object({
     .min(1900, "Anno non valido")
     .max(currentYear - 1, "Anno non valido"),
   assignToAllCaregivers: z.boolean(),
+  remindMe: z.boolean(),
   authorizationDeclared: z.boolean().refine((v) => v === true, {
     message: "Devi confermare di avere titolo per inserire questi dati.",
   }),
@@ -53,10 +55,13 @@ interface AddPatientDialogProps {
 export function AddPatientDialog({ trigger }: AddPatientDialogProps) {
   const [open, setOpen] = useState(false);
   const [upgradeModalOpen, setUpgradeModalOpen] = useState(false);
-  const { data, addPatient, subscriptionPlan } = useFamilyMed();
-  const limits = getPlanLimits(subscriptionPlan);
+  const { data, user, addPatient, ownPlan } = useFamilyMed();
+  const limits = getPlanLimits(ownPlan);
 
-  const activePatientCount = data.patients.filter((p) => !p.suspendedAt).length;
+  const activePatientCount = data.patients.filter(
+    // i pazienti seguiti su invito contano nel piano di chi li ha creati
+    (p) => !p.suspendedAt && (!user || p.ownerUserId === user.id),
+  ).length;
   const isLimitReached = activePatientCount >= limits.maxPatients;
 
   const form = useForm<FormValues>({
@@ -65,6 +70,7 @@ export function AddPatientDialog({ trigger }: AddPatientDialogProps) {
       name: "",
       birthYear: undefined,
       assignToAllCaregivers: false,
+      remindMe: true,
       authorizationDeclared: false,
     },
   });
@@ -111,6 +117,12 @@ export function AddPatientDialog({ trigger }: AddPatientDialogProps) {
         });
       }
 
+      if (values.remindMe && user) {
+        await setDoseReminder(user.id, id, true).catch(() =>
+          toast.warning("Promemoria non attivati", { description: "Attivali dalla scheda del paziente." }),
+        );
+      }
+
       toast.success("Paziente aggiunto", {
         description: `${values.name} è stato aggiunto ai tuoi pazienti.`,
       });
@@ -119,7 +131,7 @@ export function AddPatientDialog({ trigger }: AddPatientDialogProps) {
     } catch (error) {
       logger.error("[AddPatientDialog] Errore durante il salvataggio:", error);
       toast.error("Impossibile salvare il paziente", {
-        description: error instanceof Error ? error.message : "Riprova tra qualche secondo.",
+        description: errorText(error, "Riprova tra qualche secondo."),
       });
     }
   }
@@ -200,6 +212,22 @@ export function AddPatientDialog({ trigger }: AddPatientDialogProps) {
                 Il nuovo paziente verrà collegato al tuo account. Potrai gestirne terapie e scorte
                 anche senza un account paziente separato.
               </div>
+
+              <FormField
+                control={form.control}
+                name="remindMe"
+                render={({ field }) => (
+                  <FormItem className="flex flex-row items-start gap-3 rounded-xl border border-border/60 p-3">
+                    <FormControl>
+                      <Checkbox id="patient-remind-me" checked={field.value} onCheckedChange={field.onChange} />
+                    </FormControl>
+                    <FormLabel htmlFor="patient-remind-me" className="text-xs font-normal leading-snug">
+                      Avvisami all'ora di ogni dose. Senza un account del paziente i promemoria arrivano solo a
+                      chi li attiva.
+                    </FormLabel>
+                  </FormItem>
+                )}
+              />
 
               {/* Dichiarazione di autorizzazione (art. 7.1 GDPR) — obbligatoria
                 perché il caregiver sta per inserire dati sanitari (art. 9

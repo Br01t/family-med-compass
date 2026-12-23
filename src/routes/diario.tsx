@@ -114,8 +114,10 @@ function localInputNow() {
     .slice(0, 16);
 }
 
+/** Verifica se la sezione è attiva. Il contenuto è un componente a parte perché
+ *  React non ammette hook dopo un `return` condizionale. */
 function WellnessDiaryPage() {
-  const { data, user, userProfile } = useFamilyMed();
+  const { userProfile } = useFamilyMed();
   const { toggles } = useFeatureToggles();
   const isPatient = userProfile?.role === "paziente";
 
@@ -126,6 +128,14 @@ function WellnessDiaryPage() {
       </AppShell>
     );
   }
+
+
+  return <WellnessDiaryPageContent />;
+}
+
+function WellnessDiaryPageContent() {
+  const { data, user, userProfile } = useFamilyMed();
+  const isPatient = userProfile?.role === "paziente";
 
   const defaultPatient =
     (user && data.patients.find((p) => p.userId === user.id)) ??
@@ -327,11 +337,11 @@ function WellnessDiaryPage() {
 
       {!isPatient && data.patients.length > 0 && (
         <div className="rounded-2xl border bg-card p-4">
-          <Label className="text-xs uppercase tracking-wide text-muted-foreground">
+          <Label className="text-xs uppercase tracking-wide text-muted-foreground" htmlFor="diary-3">
             Paziente
           </Label>
           <Select value={patientId} onValueChange={setPatientId}>
-            <SelectTrigger className="mt-2">
+            <SelectTrigger id="diary-3" className="mt-2">
               <SelectValue placeholder="Seleziona paziente" />
             </SelectTrigger>
             <SelectContent>
@@ -401,8 +411,8 @@ function WellnessDiaryPage() {
 
         <div className="grid gap-3 sm:grid-cols-3">
           <div>
-            <Label className="text-xs text-muted-foreground">Quando</Label>
-            <Input
+            <Label htmlFor="diary-1" className="text-xs text-muted-foreground">Quando</Label>
+            <Input id="diary-1"
               type="datetime-local"
               className="mt-2"
               value={occurredAt}
@@ -410,9 +420,9 @@ function WellnessDiaryPage() {
             />
           </div>
           <div>
-            <Label className="text-xs text-muted-foreground">Gravità percepita</Label>
+            <Label className="text-xs text-muted-foreground" htmlFor="diary-4">Gravità percepita</Label>
             <Select value={severity} onValueChange={setSeverity}>
-              <SelectTrigger className="mt-2">
+              <SelectTrigger id="diary-4" className="mt-2">
                 <SelectValue placeholder="Non indicata" />
               </SelectTrigger>
               <SelectContent>
@@ -426,9 +436,9 @@ function WellnessDiaryPage() {
             </Select>
           </div>
           <div>
-            <Label className="text-xs text-muted-foreground">Collega a una terapia</Label>
+            <Label className="text-xs text-muted-foreground" htmlFor="diary-5">Collega a una terapia</Label>
             <Select value={therapyId} onValueChange={setTherapyId}>
-              <SelectTrigger className="mt-2">
+              <SelectTrigger id="diary-5" className="mt-2">
                 <SelectValue placeholder="Nessuna" />
               </SelectTrigger>
               <SelectContent>
@@ -444,8 +454,8 @@ function WellnessDiaryPage() {
         </div>
 
         <div>
-          <Label className="text-xs text-muted-foreground">Nota libera</Label>
-          <Textarea
+          <Label htmlFor="diary-2" className="text-xs text-muted-foreground">Nota libera</Label>
+          <Textarea id="diary-2"
             className="mt-2"
             rows={3}
             maxLength={2000}
@@ -465,11 +475,11 @@ function WellnessDiaryPage() {
       <section className="rounded-2xl border bg-card p-4">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
           <div className="min-w-0 flex-1 sm:max-w-[220px]">
-            <Label className="text-xs uppercase tracking-wide text-muted-foreground">
+            <Label className="text-xs uppercase tracking-wide text-muted-foreground" htmlFor="diary-6">
               Periodo
             </Label>
             <Select value={period} onValueChange={(v) => setPeriod(v as PeriodKey)}>
-              <SelectTrigger className="mt-2">
+              <SelectTrigger id="diary-6" className="mt-2">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>

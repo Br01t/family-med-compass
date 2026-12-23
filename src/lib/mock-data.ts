@@ -98,6 +98,9 @@ export type NotificationKind =
   | "snoozed"
   | "skipped"
   | "low_stock"
+  // avvisi a un caregiver che li ha chiesti: è ora / non ancora confermata
+  | "care_due"
+  | "care_post"
   | "info";
 
 export type Notification = {

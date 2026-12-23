@@ -1,3 +1,4 @@
+import { errorText } from "@/lib/utils";
 import { useEffect, useRef, useState } from "react";
 import { useForm, useFieldArray } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -32,9 +33,10 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { useFamilyMed } from "@/lib/store";
+import { useFamilyMed, usePatientPlan } from "@/lib/store";
 import type { Therapy } from "@/lib/mock-data";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { MIN_TIMEOUT_MINUTES } from "@/lib/therapy";
 import { getPlanLimits } from "@/lib/subscription";
 import { UpgradeModal } from "@/components/UpgradeModal";
 import { TherapyPhotoImg } from "@/components/TherapyPhotoImg";
@@ -55,30 +57,59 @@ const RECURRENCE_OPTIONS = [
   { value: "daily", label: "Ogni giorno" },
   { value: "weekdays", label: "Giorni feriali (lun-ven)" },
   { value: "weekend", label: "Fine settimana (sab-dom)" },
+  { value: "specific_days", label: "Giorni scelti" },
   { value: "every_x_days", label: "Ogni X giorni" },
+];
+
+const WEEKDAYS = [
+  { value: 1, label: "Lun" },
+  { value: 2, label: "Mar" },
+  { value: 3, label: "Mer" },
+  { value: 4, label: "Gio" },
+  { value: 5, label: "Ven" },
+  { value: 6, label: "Sab" },
+  { value: 0, label: "Dom" },
 ];
 
 const schema = z.object({
   patientId: z.string().min(1, "Seleziona un paziente"),
   name: z.string().min(2, "Nome farmaco obbligatorio"),
   dosage: z.string().min(1, "Inserisci il dosaggio (es. 100mg)"),
-  quantity: z.number({ message: "Quantità obbligatoria" }).min(1).max(20),
+  quantity: z
+    .number({ message: "Quantità obbligatoria" })
+    .min(0.25, "Almeno un quarto di unità")
+    .max(200)
+    .refine((n) => Number.isInteger(n * 4), "Usa numeri interi, metà o quarti (0,5 oppure 0,25)"),
   category: z.string().min(1, "Seleziona una categoria"),
   times: z
     .array(z.object({ value: z.string().regex(/^\d{2}:\d{2}$/, "Formato HH:MM") }))
     .min(1, "Aggiungi almeno un orario"),
-  recurrenceKind: z.enum(["daily", "weekdays", "weekend", "every_x_days"]),
+  recurrenceKind: z.enum(["daily", "weekdays", "weekend", "specific_days", "every_x_days"]),
   everyXDays: z.number().optional(),
+  weekdays: z.array(z.number()),
   startDate: z.string().min(1, "Data inizio obbligatoria"),
   endDate: z.string().optional(),
   noEndDate: z.boolean().optional(),
   reminderBeforeMinutes: z.number().min(1).max(1440),
-  timeoutMinutes: z.number().min(5).max(480),
+  timeoutMinutes: z.number().min(MIN_TIMEOUT_MINUTES, "Almeno 30 minuti").max(480),
   pillsPerPack: z.number().min(1),
   packs: z.number().min(1),
+  pillsRemaining: z.number().min(0),
   lowStockThreshold: z.number().min(1),
-  notes: z.string().min(1, "Inserisci una descrizione o istruzione"),
-});
+  notes: z.string(),
+})
+  .refine((v) => v.recurrenceKind !== "specific_days" || v.weekdays.length > 0, {
+    message: "Scegli almeno un giorno",
+    path: ["weekdays"],
+  })
+  .refine((v) => v.noEndDate || !v.endDate || v.endDate >= v.startDate, {
+    message: "La fine non può precedere l'inizio",
+    path: ["endDate"],
+  })
+  .refine((v) => new Set(v.times.map((t) => t.value)).size === v.times.length, {
+    message: "Orario ripetuto",
+    path: ["times", 0, "value"],
+  });
 
 type FormValues = z.infer<typeof schema>;
 
@@ -106,9 +137,9 @@ export function AddTherapyDialog({
     title: "",
     desc: "",
   });
-  const { data, addTherapy, updateTherapy, subscriptionPlan } = useFamilyMed();
-  const limits = getPlanLimits(subscriptionPlan);
+  const { data, addTherapy, updateTherapy, isPrimaryCaregiverOf } = useFamilyMed();
   const isEdit = Boolean(editTherapy);
+  const manageable = data.patients.filter((p) => isPrimaryCaregiverOf(p.id));
   const [photoDrug, setPhotoDrug] = useState<string | undefined>(editTherapy?.photoDrug);
   const [photoPackage, setPhotoPackage] = useState<string | undefined>(editTherapy?.photoPackage);
 
@@ -116,35 +147,35 @@ export function AddTherapyDialog({
     ? {
         patientId: editTherapy.patientId,
         name: editTherapy.name,
-        dosage: editTherapy.dosage,
+        dosage: editTherapy.dosage ?? "",
         quantity: editTherapy.quantity,
-        category: editTherapy.category,
+        category: editTherapy.category ?? "Altro",
         times: editTherapy.times.map((t) => ({ value: t })),
-        recurrenceKind:
-          editTherapy.recurrence.kind === "every_x_days" ||
-          editTherapy.recurrence.kind === "specific_days"
-            ? "every_x_days"
-            : (editTherapy.recurrence.kind as "daily" | "weekdays" | "weekend"),
+        recurrenceKind: editTherapy.recurrence.kind,
+        weekdays: editTherapy.recurrence.kind === "specific_days" ? editTherapy.recurrence.days : [],
         everyXDays:
           editTherapy.recurrence.kind === "every_x_days" ? editTherapy.recurrence.x : undefined,
         startDate: editTherapy.startDate,
         endDate: editTherapy.endDate ?? "",
         noEndDate: !editTherapy.endDate,
         reminderBeforeMinutes: Math.abs(editTherapy.reminderIntervals?.[0] ?? 10),
-        timeoutMinutes: editTherapy.timeoutMinutes,
+        timeoutMinutes: Math.max(MIN_TIMEOUT_MINUTES, editTherapy.timeoutMinutes),
+        pillsRemaining: editTherapy.pillsRemaining,
         pillsPerPack: editTherapy.pillsPerPack,
-        packs: editTherapy.packs,
+        packs: Math.max(1, editTherapy.packs),
         lowStockThreshold: editTherapy.lowStockThreshold,
         notes: editTherapy.notes ?? "",
       }
     : {
-        patientId: initialPatientId ?? data.patients[0]?.id ?? "",
+        patientId: initialPatientId ?? data.patients.find((p) => isPrimaryCaregiverOf(p.id))?.id ?? "",
         name: "",
         dosage: "",
         quantity: 1,
         category: "Cardiologia",
         times: [{ value: "08:00" }],
         recurrenceKind: "daily",
+        weekdays: [],
+        pillsRemaining: 0,
         startDate: todayIso(),
         endDate: "",
         noEndDate: true,
@@ -171,6 +202,7 @@ export function AddTherapyDialog({
   });
 
   const recurrenceKind = form.watch("recurrenceKind");
+  const limits = getPlanLimits(usePatientPlan(form.watch("patientId")));
 
   // Reset form when editTherapy changes
   useEffect(() => {
@@ -204,18 +236,12 @@ export function AddTherapyDialog({
       }
     }
 
-    // Se il piano richiede foto obbligatorie e siamo su Pro/Max
-    if (limits.medicationPhoto && (!photoDrug || !photoPackage)) {
-      toast.error("Foto terapia mancanti", {
-        description: "Carica la foto del farmaco e della confezione.",
-      });
-      return;
-    }
-
     const pillsRemaining = values.pillsPerPack * values.packs;
     const recurrence =
       values.recurrenceKind === "every_x_days"
         ? { kind: "every_x_days" as const, x: values.everyXDays ?? 2 }
+        : values.recurrenceKind === "specific_days"
+          ? { kind: "specific_days" as const, days: values.weekdays }
         : { kind: values.recurrenceKind as "daily" | "weekdays" | "weekend" };
 
     try {
@@ -227,7 +253,6 @@ export function AddTherapyDialog({
           ensureTherapyPhotoUrl(editTherapy.patientId, editTherapy.id, "package", photoPackage),
         ]);
         await updateTherapy(editTherapy.id, {
-          patientId: values.patientId,
           name: values.name,
           dosage: values.dosage,
           quantity: values.quantity,
@@ -240,8 +265,10 @@ export function AddTherapyDialog({
           snoozeMinutes: editTherapy.snoozeMinutes ?? 10,
           postReminderMinutes: editTherapy.postReminderMinutes ?? 5,
           pillsPerPack: values.pillsPerPack,
-          packs: values.packs,
-          pillsRemaining,
+          // la scorta si tocca solo se qualcuno l'ha corretta a mano
+          ...(values.pillsRemaining !== editTherapy.pillsRemaining && {
+            pillsRemaining: values.pillsRemaining,
+          }),
           lowStockThreshold: values.lowStockThreshold,
           notes: values.notes.trim(),
           reminderIntervals: [values.reminderBeforeMinutes],
@@ -304,11 +331,11 @@ export function AddTherapyDialog({
       setOpen(false);
       onClose?.();
     } catch (err) {
-      const msg = err instanceof Error ? err.message : "Errore sconosciuto";
+      const msg = errorText(err, "Errore sconosciuto");
       logger.error("[AddTherapyDialog] salvataggio fallito:", err);
       toast.error("Impossibile salvare la terapia", {
         description: msg.includes("row-level security")
-          ? "Permessi mancanti: non risulti collegato a questo paziente. Vai in Pazienti e clicca Segui."
+          ? "Non sei più tu a gestire le terapie di questo paziente: aggiorna la pagina."
           : msg,
       });
     }
@@ -340,7 +367,7 @@ export function AddTherapyDialog({
               {isEdit ? `Modifica: ${editTherapy?.name}` : "Nuova terapia"}
             </DialogTitle>
             <DialogDescription id="therapy-dialog-description">
-              Assegna paziente, terapia, foto, frequenza, durata e avvisi.
+              Farmaco, orari, durata, scorta e avvisi.
             </DialogDescription>
           </DialogHeader>
 
@@ -358,6 +385,7 @@ export function AddTherapyDialog({
                     terapia.
                   </div>
                 )}
+                {(isEdit || manageable.length !== 1) && (
                 <FormField
                   control={form.control}
                   name="patientId"
@@ -367,15 +395,15 @@ export function AddTherapyDialog({
                       <Select
                         onValueChange={field.onChange}
                         value={field.value}
-                        disabled={data.patients.length === 0}
+                        disabled={isEdit || data.patients.length === 0}
                       >
                         <FormControl>
-                          <SelectTrigger id="therapy-patient-select">
+                          <SelectTrigger data-testid="therapy-patient-select">
                             <SelectValue placeholder="Seleziona paziente" />
                           </SelectTrigger>
                         </FormControl>
                         <SelectContent>
-                          {data.patients.map((p) => (
+                          {(isEdit ? data.patients : manageable).map((p) => (
                             <SelectItem key={p.id} value={p.id}>
                               {p.name}
                             </SelectItem>
@@ -386,6 +414,7 @@ export function AddTherapyDialog({
                     </FormItem>
                   )}
                 />
+                )}
 
                 {/* Name + Dosage */}
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -397,7 +426,7 @@ export function AddTherapyDialog({
                         <FormLabel>Nome farmaco</FormLabel>
                         <FormControl>
                           <Input
-                            id="therapy-name-input"
+                            data-testid="therapy-name-input"
                             placeholder="es. Cardioaspirina"
                             maxLength={120}
                             {...field}
@@ -415,7 +444,7 @@ export function AddTherapyDialog({
                         <FormLabel>Dosaggio</FormLabel>
                         <FormControl>
                           <Input
-                            id="therapy-dosage-input"
+                            data-testid="therapy-dosage-input"
                             placeholder="es. 100mg"
                             maxLength={60}
                             {...field}
@@ -437,7 +466,7 @@ export function AddTherapyDialog({
                         <FormLabel>Categoria</FormLabel>
                         <Select onValueChange={field.onChange} value={field.value}>
                           <FormControl>
-                            <SelectTrigger id="therapy-category-select">
+                            <SelectTrigger data-testid="therapy-category-select">
                               <SelectValue />
                             </SelectTrigger>
                           </FormControl>
@@ -458,13 +487,14 @@ export function AddTherapyDialog({
                     name="quantity"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Unità per dose</FormLabel>
+                        <FormLabel>Unità per dose (0,5 = mezza)</FormLabel>
                         <FormControl>
                           <Input
-                            id="therapy-quantity-input"
+                            data-testid="therapy-quantity-input"
                             type="number"
-                            min={1}
-                            max={20}
+                            min={0.25}
+                            max={200}
+                            step={0.25}
                             {...field}
                             onChange={(e) => field.onChange(Number(e.target.value))}
                           />
@@ -529,7 +559,7 @@ export function AddTherapyDialog({
                         <FormLabel>Ricorrenza</FormLabel>
                         <Select onValueChange={field.onChange} value={field.value}>
                           <FormControl>
-                            <SelectTrigger id="therapy-recurrence-select">
+                            <SelectTrigger data-testid="therapy-recurrence-select">
                               <SelectValue />
                             </SelectTrigger>
                           </FormControl>
@@ -555,7 +585,7 @@ export function AddTherapyDialog({
                           <FormLabel>Ogni quanti giorni</FormLabel>
                           <FormControl>
                             <Input
-                              id="therapy-every-x-days-input"
+                              data-testid="therapy-every-x-days-input"
                               type="number"
                               min={2}
                               max={365}
@@ -571,17 +601,51 @@ export function AddTherapyDialog({
                     />
                   )}
 
+                  {recurrenceKind === "specific_days" && (
+                    <FormField
+                      control={form.control}
+                      name="weekdays"
+                      render={({ field }) => (
+                        <FormItem className="sm:col-span-2">
+                          <FormLabel>Giorni</FormLabel>
+                          <div className="flex flex-wrap gap-2">
+                            {WEEKDAYS.map(({ value, label }) => {
+                              const on = field.value.includes(value);
+                              return (
+                                <Button
+                                  key={value}
+                                  type="button"
+                                  size="sm"
+                                  variant={on ? "default" : "outline"}
+                                  aria-pressed={on}
+                                  onClick={() =>
+                                    field.onChange(
+                                      on ? field.value.filter((d) => d !== value) : [...field.value, value],
+                                    )
+                                  }
+                                >
+                                  {label}
+                                </Button>
+                              );
+                            })}
+                          </div>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                  )}
+
                   <FormField
                     control={form.control}
                     name="timeoutMinutes"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Avviso post se non confermata dopo</FormLabel>
+                        <FormLabel>Dimenticata dopo (minuti)</FormLabel>
                         <FormControl>
                           <Input
-                            id="therapy-timeout-input"
+                            data-testid="therapy-timeout-input"
                             type="number"
-                            min={5}
+                            min={MIN_TIMEOUT_MINUTES}
                             max={480}
                             placeholder="60"
                             {...field}
@@ -604,7 +668,7 @@ export function AddTherapyDialog({
                           value={String(field.value)}
                         >
                           <FormControl>
-                            <SelectTrigger id="therapy-reminder-before-select">
+                            <SelectTrigger data-testid="therapy-reminder-before-select">
                               <SelectValue />
                             </SelectTrigger>
                           </FormControl>
@@ -631,7 +695,7 @@ export function AddTherapyDialog({
                       <FormItem>
                         <FormLabel>Data inizio</FormLabel>
                         <FormControl>
-                          <Input id="therapy-start-date-input" type="date" {...field} />
+                          <Input data-testid="therapy-start-date-input" type="date" {...field} />
                         </FormControl>
                         <FormMessage />
                       </FormItem>
@@ -647,7 +711,7 @@ export function AddTherapyDialog({
                           <FormLabel>Data fine (opzionale)</FormLabel>
                           <FormControl>
                             <Input
-                              id="therapy-end-date-input"
+                              data-testid="therapy-end-date-input"
                               type="date"
                               {...field}
                               value={field.value ?? ""}
@@ -696,7 +760,7 @@ export function AddTherapyDialog({
                           <FormLabel>Pillole/confezione</FormLabel>
                           <FormControl>
                             <Input
-                              id="therapy-pills-per-pack-input"
+                              data-testid="therapy-pills-per-pack-input"
                               type="number"
                               min={1}
                               {...field}
@@ -709,15 +773,17 @@ export function AddTherapyDialog({
                     />
                     <FormField
                       control={form.control}
-                      name="packs"
+                      key={isEdit ? "rimaste" : "confezioni"}
+                      name={isEdit ? "pillsRemaining" : "packs"}
                       render={({ field }) => (
                         <FormItem>
-                          <FormLabel>N° confezioni</FormLabel>
+                          <FormLabel>{isEdit ? "Unità rimaste ora" : "N° confezioni"}</FormLabel>
                           <FormControl>
                             <Input
-                              id="therapy-packs-input"
+                              data-testid="therapy-packs-input"
                               type="number"
-                              min={1}
+                              min={isEdit ? 0 : 1}
+                              step={isEdit ? 0.25 : 1}
                               {...field}
                               onChange={(e) => field.onChange(Number(e.target.value))}
                             />
@@ -734,7 +800,7 @@ export function AddTherapyDialog({
                           <FormLabel>Soglia allerta</FormLabel>
                           <FormControl>
                             <Input
-                              id="therapy-low-stock-input"
+                              data-testid="therapy-low-stock-input"
                               type="number"
                               min={1}
                               {...field}
@@ -752,13 +818,13 @@ export function AddTherapyDialog({
                 {limits.medicationPhoto ? (
                   <>
                     <PhotoField
-                      label="Foto del farmaco (pastiglia)"
+                      label="Foto del farmaco (facoltativa)"
                       value={photoDrug}
                       onChange={setPhotoDrug}
                       inputId="therapy-photo-drug"
                     />
                     <PhotoField
-                      label="Foto della confezione"
+                      label="Foto della confezione (facoltativa)"
                       value={photoPackage}
                       onChange={setPhotoPackage}
                       inputId="therapy-photo-package"
@@ -794,10 +860,10 @@ export function AddTherapyDialog({
                   name="notes"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Descrizione e istruzioni</FormLabel>
+                      <FormLabel>Istruzioni (facoltative)</FormLabel>
                       <FormControl>
                         <Textarea
-                          id="therapy-notes-input"
+                          data-testid="therapy-notes-input"
                           placeholder="es. Assumere dopo i pasti, non con il caffè..."
                           className="resize-none"
                           rows={3}

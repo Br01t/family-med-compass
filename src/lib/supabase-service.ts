@@ -5,6 +5,7 @@ import {
   type Therapy,
   type MedicationEvent,
   type Notification,
+  type NotificationKind,
 } from "./mock-data";
 import type { SubscriptionPlan } from "./subscription";
 import { logger } from "@/lib/logger";
@@ -87,12 +88,20 @@ function mapEventRow(e: any): MedicationEvent {
   };
 }
 
-function mapNotificationRow(n: any): Notification {
+/** Nomi usati dal database tra settembre e dicembre 2026: l'app non li riconosceva e la
+ *  sveglia non suonava. Restano tradotti per le notifiche già salvate. */
+const LEGACY_NOTIFICATION_KINDS: Record<string, NotificationKind> = {
+  dose_reminder_pre: "reminder_pre",
+  dose_reminder_exact: "due",
+  dose_reminder_post: "reminder_post",
+};
+
+export function mapNotificationRow(n: any): Notification {
   return {
     id: n.id,
     targetUserId: n.target_user_id,
     createdAt: n.created_at,
-    kind: n.kind ?? "info",
+    kind: LEGACY_NOTIFICATION_KINDS[n.kind] ?? n.kind ?? "info",
     patientId: n.patient_id,
     therapyId: n.therapy_id,
     eventId: n.event_id,
@@ -110,7 +119,7 @@ function mapTherapyRow(t: any): Therapy {
     patientId: t.patient_id,
     name: t.name,
     dosage: t.dosage,
-    quantity: t.quantity,
+    quantity: Number(t.quantity),
     category: t.category,
     color: t.color,
     icon: t.icon,
@@ -130,7 +139,7 @@ function mapTherapyRow(t: any): Therapy {
         : [10],
     packs: t.packs,
     pillsPerPack: t.pills_per_pack,
-    pillsRemaining: t.pills_remaining,
+    pillsRemaining: Number(t.pills_remaining),
     lowStockThreshold: t.low_stock_threshold,
     active: t.active,
     suspended: t.suspended,
@@ -391,6 +400,9 @@ export function subscribeTherapiesForPatients(
    EVENTS (multi-patient)
 ========================================================= */
 
+/** Le dosi salvate da questo dispositivo si vedono subito, anche se il canale in tempo reale è caduto. */
+const savedEventListeners = new Set<(event: MedicationEvent) => void>();
+
 export function subscribeEventsForPatients(
   patientIds: string[],
   onUpdate: (events: MedicationEvent[]) => void,
@@ -473,6 +485,13 @@ export function subscribeEventsForPatients(
 
   fetchAndEmit();
 
+  const onSaved = (event: MedicationEvent) => {
+    if (!ready || !ids.includes(event.patientId)) return;
+    cache = [...cache.filter((ev) => ev.id !== event.id), event];
+    onUpdate(cache);
+  };
+  savedEventListeners.add(onSaved);
+
   const filter = ids.length === 1 ? `patient_id=eq.${ids[0]}` : `patient_id=in.(${ids.join(",")})`;
 
   const channel = supabase
@@ -515,6 +534,7 @@ export function subscribeEventsForPatients(
     .subscribe();
 
   return () => {
+    savedEventListeners.delete(onSaved);
     supabase!.removeChannel(channel);
   };
 }
@@ -545,7 +565,7 @@ export async function fetchEventsForPatientRange(
     return (data || []).map(mapEventRow);
   } catch (err) {
     logger.error("Errore fetch eventi storico:", err);
-    return [];
+    throw err;
   }
 }
 
@@ -859,13 +879,46 @@ export async function deletePatientDoc(id: string): Promise<void> {
   if (error) throw error;
 }
 
-export async function saveTherapyDoc(therapy: Therapy): Promise<void> {
+/**
+ * Aggiorna SOLO i campi passati. Riscrivere l'intera riga riportava indietro la scorta al valore
+ * che questa scheda aveva in memoria, cancellando le dosi scalate nel frattempo.
+ */
+export async function updateTherapyDoc(id: string, patch: Partial<Therapy>): Promise<void> {
   if (!supabase) throw new Error("Supabase non configurato");
-
-  const { error } = await supabase.from("therapies").upsert(toTherapyPayload(therapy));
-
+  const row: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(patch)) {
+    const column = THERAPY_COLUMNS[key as keyof Therapy];
+    if (column) row[column] = value ?? null;
+  }
+  if (Object.keys(row).length === 0) return;
+  const { data, error } = await supabase.from("therapies").update(row).eq("id", id).select("id");
   if (error) throw error;
+  if (!data?.length) throw new Error("Non sei più tu a gestire questa terapia: aggiorna la pagina.");
 }
+
+const THERAPY_COLUMNS: Partial<Record<keyof Therapy, string>> = {
+  name: "name",
+  dosage: "dosage",
+  quantity: "quantity",
+  category: "category",
+  notes: "notes",
+  startDate: "start_date",
+  endDate: "end_date",
+  times: "times",
+  recurrence: "recurrence",
+  timeoutMinutes: "timeout_minutes",
+  snoozeMinutes: "snooze_minutes",
+  postReminderMinutes: "post_reminder_minutes",
+  reminderIntervals: "reminder_intervals",
+  packs: "packs",
+  pillsPerPack: "pills_per_pack",
+  pillsRemaining: "pills_remaining",
+  lowStockThreshold: "low_stock_threshold",
+  active: "active",
+  suspended: "suspended",
+  photoDrug: "photo_drug",
+  photoPackage: "photo_package",
+};
 
 export async function createTherapyDoc(therapy: Therapy): Promise<void> {
   if (!supabase) throw new Error("Supabase non configurato");
@@ -922,6 +975,7 @@ export async function saveEventDoc(event: MedicationEvent): Promise<void> {
   });
 
   if (error) throw error;
+  savedEventListeners.forEach((notify) => notify(event));
 }
 
 export async function updateNotificationReadState(id: string, read: boolean): Promise<void> {
@@ -1110,12 +1164,15 @@ export async function createFamilyInvite(
   patientId: string,
   ttlMinutes = 1440,
   maxUses = 1,
+  /** Se il paziente non ha un principale: chi entra lo diventa (true) o segue soltanto (false). */
+  asPrimary = true,
 ): Promise<FamilyInvite> {
   if (!supabase) throw new Error("Supabase non configurato");
   const { data, error } = await supabase.rpc("create_family_invite", {
     _patient_id: patientId,
     _ttl_minutes: ttlMinutes,
     _max_uses: maxUses,
+    _as_primary: asPrimary,
   });
   if (error) throw error;
   invalidateCaregiverCaches(patientId);
@@ -1269,7 +1326,8 @@ export async function updateCaregiverRelationship(
  */
 export async function promoteCaregiverToPrimary(
   patientId: string,
-  caregiverId: string,
+  /** null = revoca la nomina */
+  caregiverId: string | null,
 ): Promise<void> {
   if (!supabase) throw new Error("Supabase non configurato");
   const { error } = await supabase
@@ -1303,86 +1361,47 @@ export type StockAdjustmentReason =
   | "hospital" // sospensione per ricovero/intervento
   | "manual_loss"; // perdita generica / altro
 
-/**
- * Scala manualmente le scorte di una terapia senza registrare un evento
- * "presa" (non altera lo stato della dose nel calendario).
- *
- * @param therapyId - ID della terapia
- * @param delta     - quantità da scalare (SEMPRE positiva: viene negata internamente)
- * @param reason    - motivo strutturato, usato nel log movimenti
- * @returns Il nuovo valore di pills_remaining dopo l'aggiornamento
- */
-export async function adjustStockManually(
+/** Aggiunge confezioni o toglie unità. L'operazione è unica nel database: due persone insieme
+ *  non si sovrascrivono. Restituisce la scorta aggiornata. */
+export async function changeTherapyStock(
   therapyId: string,
-  delta: number,
-  reason: StockAdjustmentReason,
-): Promise<{ newPillsRemaining: number }> {
+  change: { packs: number } | { removeUnits: number; reason: StockAdjustmentReason },
+): Promise<number> {
   if (!supabase) throw new Error("Supabase non configurato");
-  if (delta <= 0) throw new Error("delta deve essere positivo");
-
-  // 1. Leggi il valore attuale
-  const { data: row, error: fetchErr } = await supabase
-    .from("therapies")
-    .select("pills_remaining")
-    .eq("id", therapyId)
-    .single();
-  if (fetchErr) throw fetchErr;
-
-  const current = (row as any)?.pills_remaining ?? 0;
-  const newValue = Math.max(0, current - delta);
-
-  // 2. Aggiorna pills_remaining (RLS: solo primary caregiver)
-  const { error: updateErr } = await supabase
-    .from("therapies")
-    .update({ pills_remaining: newValue })
-    .eq("id", therapyId);
-  if (updateErr) throw updateErr;
-
-  // 3. Registra il movimento in stock_movements (best-effort, RLS: primary)
-  //    Se fallisce non blocca: l'aggiornamento della scorta è già avvenuto.
-  const { error: stockErr } = await supabase.from("stock_movements").insert({
-    therapy_id: therapyId,
-    delta: -delta,
-    reason: `manual:${reason}`,
+  const { data, error } = await supabase.rpc("change_therapy_stock", {
+    _therapy_id: therapyId,
+    _packs: "packs" in change ? change.packs : 0,
+    _remove_units: "removeUnits" in change ? change.removeUnits : 0,
+    _reason: "reason" in change ? change.reason : "restock",
   });
-  if (stockErr) {
-    logger.warn("[adjustStockManually] stock_movements insert failed:", stockErr.message);
-  }
-
-  return { newPillsRemaining: newValue };
+  if (error) throw error;
+  return Number(data);
 }
 
 /* =========================================================
-   INSERT NOTIFICATION (client-side, per notificare caregiver)
+   PROMEMORIA ALL'ORA DELLA DOSE (per caregiver)
 ========================================================= */
 
-export async function insertNotificationDoc(input: {
-  targetUserId: string;
-  kind: string;
-  severity: "info" | "warning" | "alert";
-  title: string;
-  message: string;
-  patientId?: string;
-  therapyId?: string;
-  eventId?: string;
-  doseKey?: string;
-}): Promise<void> {
-  if (!supabase) return;
-  const { error } = await supabase.from("notifications").insert({
-    id: crypto.randomUUID(),
-    target_user_id: input.targetUserId,
-    kind: input.kind,
-    severity: input.severity,
-    title: input.title,
-    message: input.message,
-    patient_id: input.patientId,
-    therapy_id: input.therapyId,
-    event_id: input.eventId,
-    dose_key: input.doseKey,
-  });
-  if (error && error.code !== "23505") {
-    logger.warn("[insertNotificationDoc]", error.message);
-  }
+export async function getDoseReminder(userId: string, patientId: string): Promise<boolean> {
+  const { data, error } = await supabase
+    .from("dose_reminder_prefs")
+    .select("patient_id")
+    .eq("user_id", userId)
+    .eq("patient_id", patientId)
+    .maybeSingle();
+  if (error) throw error;
+  return Boolean(data);
+}
+
+export async function setDoseReminder(userId: string, patientId: string, on: boolean): Promise<void> {
+  const table = supabase.from("dose_reminder_prefs");
+  const { error } = on
+    ? await table.upsert(
+        { user_id: userId, patient_id: patientId },
+        { onConflict: "user_id,patient_id", ignoreDuplicates: true },
+      )
+    : await table.delete().eq("user_id", userId).eq("patient_id", patientId);
+  if (error) throw error;
 }
 
 export type PatientCaregiver = {

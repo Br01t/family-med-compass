@@ -1,3 +1,4 @@
+import { doseUnits } from "@/lib/therapy";
 import { useEffect, useRef, useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { CalendarPlus, ChevronLeft, ChevronRight, Loader2, RotateCcw, TriangleAlert, Users } from "lucide-react";
@@ -8,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { useFamilyMed } from "@/lib/store";
 import {
   formatTime,
+  ageLabel,
   getAdherenceForPatient,
   getDosesForPatientOnDate,
   statusDot,
@@ -18,6 +20,7 @@ import { downloadIcs, therapyToIcs } from "@/lib/ics";
 import { logPatientView, resetPatientHistory } from "@/lib/supabase-service";
 import { cn } from "@/lib/utils";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { DoseReminderCard } from "@/components/DoseReminderCard";
 import { MedicalProfileCard } from "@/components/MedicalProfileCard";
 import {
   AlertDialog,
@@ -67,8 +70,9 @@ function PatientDetail() {
   const isPrimary =
     !!user &&
     !!patient &&
-    (patient.ownerUserId === user.id ||
-      (!patient.ownerUserId && patient.primaryCaregiverId === user.id));
+    (patient.ownerUserId === user.id || patient.primaryCaregiverId === user.id);
+  // Azzerare lo storico resta a chi ha creato il paziente (o al principale, se si è registrato da solo).
+  const canReset = isPrimary && (!patient.ownerUserId || patient.ownerUserId === user.id);
 
   if (!patient) {
     return (
@@ -97,7 +101,7 @@ function PatientDetail() {
   return (
     <AppShell
       title={patient.name}
-      subtitle={`${patient.birthYear ? now.getFullYear() - patient.birthYear : "?"} anni · Aderenza ${adherence}%`}
+      subtitle={[ageLabel(patient.birthYear), adherence === null ? "nessuna dose registrata" : `Aderenza ${adherence}%`].filter(Boolean).join(" · ")}
       actions={
         <Button variant="outline" size="sm" asChild>
           <Link to="/pazienti">
@@ -127,7 +131,7 @@ function PatientDetail() {
                   <div className="min-w-0">
                     <p className="truncate font-black">{d.therapy.name}</p>
                     <p className="text-xs text-muted-foreground">
-                      {d.therapy.dosage} · {d.therapy.quantity}x
+                      {d.therapy.dosage} · {doseUnits(d.therapy.quantity)}
                     </p>
                   </div>
                   <span
@@ -199,6 +203,7 @@ function PatientDetail() {
         </section>
 
         <aside className="space-y-4 lg:col-span-4">
+          <DoseReminderCard patientId={patient.id} hasAccount={Boolean(patient.userId)} />
           <div className="rounded-3xl border border-border/60 bg-card p-4 shadow-card sm:p-6">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <h3 className="text-lg font-black tracking-tight">Piano terapeutico</h3>
@@ -227,7 +232,7 @@ function PatientDetail() {
                           : "bg-muted text-muted-foreground",
                       )}
                     >
-                      {t.suspended ? "Sospesa" : t.active ? "Attiva" : "Off"}
+                      {!t.active ? "Interrotta" : t.suspended ? "Sospesa" : "Attiva"}
                     </span>
                   </div>
                   <TooltipProvider>
@@ -272,7 +277,7 @@ function PatientDetail() {
       {/* ================================================================
           ZONA PERICOLOSA — visibile solo al caregiver primario
       ================================================================ */}
-      {isPrimary && (
+      {canReset && (
         <section
           id="danger-zone"
           className="mt-8 rounded-3xl border-2 border-destructive/30 bg-destructive/5 p-4 sm:p-6"
@@ -297,7 +302,7 @@ function PatientDetail() {
                 <p className="font-bold">Azzera storico di {patient.name}</p>
                 <p className="mt-0.5 text-sm text-muted-foreground">
                   Elimina definitivamente tutte le dosi registrate, le notifiche e i
-                  movimenti di scorta. Reimposta le scorte al valore iniziale configurato.
+                  movimenti di scorta. Le scorte attuali non cambiano.
                   <br />
                   <span className="font-medium text-foreground">
                     Vengono conservati: anagrafica, terapie, caregiver e scheda medica.
@@ -342,10 +347,9 @@ function PatientDetail() {
                   <li>Tutto lo storico dosi (prese, saltate, ritardate, snoozate)</li>
                   <li>Tutte le notifiche e gli alert</li>
                   <li>Tutti i movimenti di scorta farmaci</li>
-                  <li>Le scorte verranno reimpostate al valore iniziale</li>
                 </ul>
                 <p className="font-medium text-foreground">
-                  Verranno <span className="text-success font-bold">conservati</span>: anagrafica, terapie, caregiver e scheda medica di emergenza.
+                  Verranno <span className="text-success font-bold">conservati</span>: anagrafica, terapie, scorte, caregiver e scheda medica di emergenza.
                 </p>
                 <div className="rounded-xl border border-destructive/30 bg-destructive/5 p-3">
                   <label

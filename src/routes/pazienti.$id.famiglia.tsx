@@ -14,7 +14,6 @@ import {
   UserMinus,
   Users,
 } from "lucide-react";
-import QRCode from "qrcode";
 import { toast } from "sonner";
 
 import { AppShell } from "@/components/AppShell";
@@ -30,8 +29,8 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { useFamilyMed } from "@/lib/store";
-import { cn } from "@/lib/utils";
+import { useFamilyMed, usePatientPlan } from "@/lib/store";
+import { cn, errorText } from "@/lib/utils";
 import {
   createFamilyInvite,
   fetchFamilyGroupData,
@@ -95,10 +94,10 @@ function actionTone(action: string): { label: string; className: string } {
 
 function FamilyPage() {
   const { id } = Route.useParams();
-  const { data, user, subscriptionPlan } = useFamilyMed();
+  const { data, user, retryDataLoad } = useFamilyMed();
   const patient = data.patients.find((p) => p.id === id);
 
-  const limits = getPlanLimits(subscriptionPlan);
+  const limits = getPlanLimits(usePatientPlan(id));
   const [upgradeModalOpen, setUpgradeModalOpen] = useState(false);
 
   const [members, setMembers] = useState<PatientCaregiver[]>([]);
@@ -117,9 +116,7 @@ function FamilyPage() {
 
   const isPrimary = useMemo(() => {
     if (!user || !patient) return false;
-    if (patient.ownerUserId === user.id) return true;
-    if (!patient.ownerUserId && patient.primaryCaregiverId === user.id) return true;
-    return false;
+    return patient.ownerUserId === user.id || patient.primaryCaregiverId === user.id;
   }, [user, patient]);
 
   const load = useCallback(async () => {
@@ -137,7 +134,8 @@ function FamilyPage() {
         patient.primaryCaregiverId ?? null,
         AUDIT_PAGE + 1,
       );
-      setMembers(m);
+      // chi ha creato il paziente è sempre un principale
+      setMembers(m.map((c) => (c.id === patient.ownerUserId ? { ...c, isPrimary: true } : c)));
       setInvites(inv);
       setLogsHasMore(l.length > AUDIT_PAGE);
       setLogs(l.slice(0, AUDIT_PAGE));
@@ -190,7 +188,7 @@ function FamilyPage() {
       setInvites((prev) => [inv, ...prev]);
     } catch (e) {
       toast.error("Impossibile generare il codice", {
-        description: e instanceof Error ? e.message : "Riprova.",
+        description: errorText(e, "Riprova."),
       });
     } finally {
       setCreating(false);
@@ -204,7 +202,7 @@ function FamilyPage() {
       toast.success("Codice revocato");
     } catch (e) {
       toast.error("Impossibile revocare", {
-        description: e instanceof Error ? e.message : "Riprova.",
+        description: errorText(e, "Riprova."),
       });
     }
   }
@@ -220,7 +218,7 @@ function FamilyPage() {
       setEditingRel(null);
       setRelValue("");
     } catch (e) {
-      toast.error("Errore", { description: e instanceof Error ? e.message : "" });
+      toast.error("Errore", { description: errorText(e) });
     } finally {
       setBusyMember(null);
     }
@@ -230,15 +228,28 @@ function FamilyPage() {
     setBusyMember(cg.id);
     try {
       await promoteCaregiverToPrimary(patient!.id, cg.id);
-      toast.success(`${cg.name} è ora il caregiver principale`);
-      await load();
+      toast.success(`${cg.name} è ora un caregiver principale`);
+      retryDataLoad(); // il ruolo è scritto sul paziente: rileggendolo si aggiorna tutta la pagina
     } catch (e) {
       toast.error("Impossibile promuovere", {
-        description: e instanceof Error ? e.message : "",
+        description: errorText(e),
       });
     } finally {
       setBusyMember(null);
       setConfirmPromote(null);
+    }
+  }
+
+  async function handleDemote(cg: PatientCaregiver) {
+    setBusyMember(cg.id);
+    try {
+      await promoteCaregiverToPrimary(patient!.id, null);
+      toast.success(`${cg.name} ora è un caregiver secondario`);
+      retryDataLoad();
+    } catch {
+      toast.error("Modifica non riuscita", { description: "Riprova." });
+    } finally {
+      setBusyMember(null);
     }
   }
 
@@ -250,7 +261,7 @@ function FamilyPage() {
       toast.success(`${cg.name} rimosso dal gruppo`);
     } catch (e) {
       toast.error("Impossibile rimuovere", {
-        description: e instanceof Error ? e.message : "",
+        description: errorText(e),
       });
     } finally {
       setBusyMember(null);
@@ -289,6 +300,9 @@ function FamilyPage() {
           }}
           onChangeRel={setRelValue}
           onSaveRel={handleSaveRelationship}
+          canPromote={!patient.ownerUserId || patient.ownerUserId === user?.id}
+          canDemote={patient.ownerUserId === user?.id ? (patient.primaryCaregiverId ?? null) : null}
+          onDemote={handleDemote}
           onPromote={(cg) => setConfirmPromote(cg)}
           onRemove={(cg) => setConfirmRemove(cg)}
         />
@@ -352,9 +366,10 @@ function FamilyPage() {
           <AlertDialogHeader>
             <AlertDialogTitle>Promuovere a principale?</AlertDialogTitle>
             <AlertDialogDescription>
-              {confirmPromote?.name} diventerà il caregiver principale e potrà modificare terapie,
-              dosaggi e gestire il gruppo. Tu diventerai un caregiver secondario e non potrai più
-              svolgere queste azioni finché un altro principale non ti riabiliterà.
+              {confirmPromote?.name} potrà modificare terapie, dosaggi e scorte e gestire il gruppo.{" "}
+              {patient.ownerUserId
+                ? "Tu resti principale: puoi revocare la nomina in qualsiasi momento."
+                : "Tu diventerai un caregiver secondario e non potrai più farlo finché un altro principale non ti riabilita."}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -383,6 +398,10 @@ function MembersCard(props: {
   onCancelEditRel: () => void;
   onChangeRel: (v: string) => void;
   onSaveRel: (cgId: string) => void;
+  canPromote: boolean;
+  /** id del principale nominato, se chi guarda può revocarlo. */
+  canDemote: string | null;
+  onDemote: (cg: PatientCaregiver) => void;
   onPromote: (cg: PatientCaregiver) => void;
   onRemove: (cg: PatientCaregiver) => void;
 }) {
@@ -399,6 +418,9 @@ function MembersCard(props: {
     onChangeRel,
     onSaveRel,
     onPromote,
+    canPromote,
+    canDemote,
+    onDemote,
     onRemove,
   } = props;
 
@@ -517,17 +539,24 @@ function MembersCard(props: {
                     )}
                   </div>
 
+                  {canDemote === c.id && (
+                    <Button size="sm" variant="outline" onClick={() => onDemote(c)} disabled={busy}>
+                      Rendi secondario
+                    </Button>
+                  )}
                   {isPrimary && !c.isPrimary && (
                     <div className="flex w-full flex-wrap items-center gap-1.5 sm:w-auto">
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => onPromote(c)}
-                        disabled={busy}
-                        title="Promuovi a caregiver principale"
-                      >
-                        <Crown className="mr-1.5 size-3.5" /> Promuovi
-                      </Button>
+                      {canPromote && (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => onPromote(c)}
+                          disabled={busy}
+                          title="Promuovi a caregiver principale"
+                        >
+                          <Crown className="mr-1.5 size-3.5" /> Promuovi
+                        </Button>
+                      )}
                       <Button
                         size="sm"
                         variant="ghost"
@@ -626,7 +655,9 @@ function InviteRow({ invite, onRevoke }: { invite: FamilyInvite; onRevoke: () =>
 
   useEffect(() => {
     let alive = true;
-    QRCode.toDataURL(shareUrl, { width: 220, margin: 1 })
+    // solo nel browser: sul server Cloudflare la libreria non si carica
+    import("qrcode")
+      .then((qr) => qr.default.toDataURL(shareUrl, { width: 220, margin: 1 }))
       .then((d) => alive && setQr(d))
       .catch(() => alive && setQr(null));
     return () => {

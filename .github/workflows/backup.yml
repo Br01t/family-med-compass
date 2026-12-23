@@ -1,0 +1,45 @@
+# Copia notturna del database, cifrata prima di lasciare la macchina. Vedi BACKUP.md.
+# Si attiva creando la variabile BACKUP_PUBLIC_KEY.
+name: Backup cifrato
+on:
+  schedule:
+    - cron: "23 2 * * *"
+  workflow_dispatch:
+permissions: {}
+concurrency: backup
+jobs:
+  backup:
+    if: vars.BACKUP_PUBLIC_KEY != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+      BACKUP_PUBLIC_KEY: ${{ vars.BACKUP_PUBLIC_KEY }}
+      AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+      AWS_DEFAULT_REGION: auto
+      AWS_REQUEST_CHECKSUM_CALCULATION: when_required
+      AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
+      R2_ENDPOINT: ${{ vars.R2_ENDPOINT }}
+      R2_BUCKET: ${{ vars.R2_BUCKET }}
+      SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq age postgresql-common
+      - run: sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y && sudo apt-get install -y -qq postgresql-client-17
+      - run: PATH="/usr/lib/postgresql/17/bin:$PATH" bash scripts/backup.sh
+      - name: Avvisa su Slack
+        if: failure()
+        env:
+          SLACK_ALERT_WEBHOOK_URL: ${{ secrets.SLACK_ALERT_WEBHOOK_URL }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          [ -n "$SLACK_ALERT_WEBHOOK_URL" ] || exit 0
+          curl --silent --show-error --fail --max-time 20 -H 'Content-Type: application/json' \
+            -d "{\"text\":\":rotating_light: *FamilyMed: backup notturno NON riuscito*\\nDettagli: $RUN_URL\"}" "$SLACK_ALERT_WEBHOOK_URL"

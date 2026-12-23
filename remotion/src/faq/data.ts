@@ -1,5 +1,6 @@
 import type { TutorialProps } from "./Tutorial";
 
+/** Testi dei tutorial. Le trascrizioni di src/data/faq-videos.ts devono dire le stesse cose. */
 export const FAQ_VIDEOS: Record<string, TutorialProps> = {
   "faq-crea-terapia": {
     chip: "FAQ · Terapie",
@@ -10,14 +11,14 @@ export const FAQ_VIDEOS: Record<string, TutorialProps> = {
       {
         n: 1,
         caption: "Apri «Terapie»",
-        detail: "Dal menu laterale (o dalla barra in basso se sei paziente) scegli Terapie.",
+        detail: "Le crea il caregiver principale. Se non c'è, il paziente le inserisce da solo.",
         screen: {
           header: "Menu",
           sub: "Cosa vuoi fare?",
           rows: [
             { label: "Dashboard", sub: "Panoramica di oggi" },
             { label: "Terapie", sub: "Farmaci e orari", tone: "sage", target: true },
-            { label: "Scorte", sub: "Pillole rimanenti" },
+            { label: "Scorte", sub: "Unità rimanenti" },
             { label: "Parametri vitali", sub: "Pressione, glicemia…" },
           ],
         },
@@ -25,69 +26,65 @@ export const FAQ_VIDEOS: Record<string, TutorialProps> = {
       {
         n: 2,
         caption: "Tocca «Aggiungi terapia»",
-        detail: "Il pulsante è sempre in alto nella pagina Terapie.",
+        detail: "Il pulsante è in alto nella pagina Terapie.",
         screen: {
           header: "Terapie",
           sub: "2 terapie attive",
-          rows: [
-            { label: "Cardioaspirina", sub: "100mg · 08:00", tone: "clay" },
-            { label: "Metformina", sub: "500mg · 13:00 · 20:00", tone: "clay" },
-          ],
           cta: "+ Aggiungi terapia",
           tapCta: true,
+          rows: [
+            { label: "Cardioaspirina", sub: "100 mg · 08:00", tone: "clay" },
+            { label: "Metformina", sub: "500 mg · 13:00 · 20:00", tone: "clay" },
+          ],
         },
       },
       {
         n: 3,
-        caption: "Compila i dati del farmaco",
-        detail:
-          "Paziente, nome farmaco, dosaggio, categoria e unità per dose: gli stessi campi della modale «Nuova terapia».",
+        caption: "Inserisci il farmaco",
+        detail: "Copia nome e dosaggio dalla ricetta o dalla confezione.",
         screen: {
           header: "Terapie",
           form: {
             title: "Nuova terapia",
-            sub: "Farmaco, orari e scorte",
             fields: [
               { label: "Paziente", value: "Mario Rossi", kind: "select" },
               { label: "Nome farmaco", value: "Lasix", kind: "input" },
               { label: "Dosaggio", value: "25 mg", kind: "input", target: true },
-              { label: "Categoria", value: "Cardiologico", kind: "select" },
+              { label: "Unità per dose", value: "1", kind: "input" },
             ],
           },
         },
       },
       {
         n: 4,
-        caption: "Orari, ricorrenza e promemoria",
-        detail:
-          "Aggiungi fino a 6 orari, scegli la ricorrenza e decidi quanti minuti prima e dopo far scattare gli avvisi.",
+        caption: "Scegli orari e giorni",
+        detail: "Decidi anche con quanto anticipo avvisare e dopo quanto la dose risulta dimenticata.",
         screen: {
           header: "Terapie",
           form: {
-            title: "Orari e promemoria",
+            title: "Orari e avvisi",
             fields: [
-              { label: "Orari di assunzione", value: "08:00 · 13:00", kind: "time" },
+              { label: "Orari", value: "08:00 · 13:00", kind: "time" },
               { label: "Ricorrenza", value: "Ogni giorno", kind: "select", target: true },
-              { label: "Avviso prima della dose", value: "15 minuti prima", kind: "select" },
-              { label: "Avviso post se non confermata", value: "60 minuti", kind: "select" },
+              { label: "Avviso prima della dose", value: "10 minuti", kind: "select" },
+              { label: "Dimenticata dopo (minuti)", value: "60", kind: "input" },
             ],
           },
         },
       },
       {
         n: 5,
-        caption: "Scorte, date e salva",
-        detail:
-          "Imposta pillole per confezione, soglia di allerta e data inizio: poi salva, la terapia è già attiva.",
+        caption: "Aggiungi la scorta e salva",
+        detail: "Da quel momento partono i promemoria e la scorta scala a ogni conferma.",
         screen: {
           header: "Terapie",
           form: {
-            title: "Scorte e periodo",
+            title: "Scorta e periodo",
             fields: [
-              { label: "Unità per dose", value: "1 compressa", kind: "input" },
-              { label: "Pillole/confezione · N° confezioni", value: "30 × 1", kind: "input" },
-              { label: "Soglia allerta scorte", value: "7 dosi", kind: "input" },
               { label: "Data inizio", value: "Oggi", kind: "select" },
+              { label: "Pillole/confezione", value: "30", kind: "input" },
+              { label: "N° confezioni", value: "1", kind: "input" },
+              { label: "Soglia allerta", value: "10", kind: "input" },
             ],
           },
           cta: "Salva terapia",
@@ -106,7 +103,7 @@ export const FAQ_VIDEOS: Record<string, TutorialProps> = {
       {
         n: 1,
         caption: "Apri la scheda del paziente",
-        detail: "Dalla lista Pazienti tocca la persona per cui vuoi aggiungere qualcuno.",
+        detail: "Se il paziente sei tu, vai su Account e cerca «Chi mi segue».",
         screen: {
           header: "Pazienti",
           sub: "Chi segui",
@@ -118,63 +115,58 @@ export const FAQ_VIDEOS: Record<string, TutorialProps> = {
       },
       {
         n: 2,
-        caption: "Vai su «Gruppo di cura»",
-        detail: "La card centrale sotto le terapie di oggi apre l'amministrazione della famiglia.",
+        caption: "Entra nel «Gruppo di cura»",
+        detail: "Qui vedi chi segue il paziente e con quale ruolo.",
         screen: {
           header: "Mario Rossi",
           sub: "Scheda paziente",
           rows: [
             { label: "Terapie di oggi", sub: "3 dosi programmate" },
             { label: "Timeline di oggi", sub: "2 conferme" },
-            { label: "Gruppo di cura", sub: "2 membri attivi", tone: "sage", target: true },
+            { label: "Gruppo di cura", sub: "2 persone", tone: "sage", target: true },
           ],
         },
       },
       {
         n: 3,
-        caption: "Compila l'invito",
-        detail:
-          "Scegli il ruolo, il livello di permessi e la scadenza del codice: sono i campi della modale «Nuovo invito».",
+        caption: "Tocca «Genera codice»",
+        detail: "Il codice vale 24 ore e si usa una volta sola.",
         screen: {
           header: "Gruppo di cura",
-          form: {
-            title: "Nuovo invito",
-            sub: "Chi entra nel gruppo di cura",
-            fields: [
-              { label: "Nome (facoltativo)", value: "Giulia", kind: "input" },
-              { label: "Relazione", value: "Sorella", kind: "select" },
-              { label: "Ruolo", value: "Caregiver secondario", kind: "select", target: true },
-              { label: "Scadenza codice", value: "7 giorni", kind: "select" },
-            ],
-          },
-          cta: "Crea invito",
+          sub: "2 persone",
+          rows: [
+            { label: "Lucia", sub: "Principale", tone: "sage" },
+            { label: "Marco", sub: "Secondario" },
+          ],
+          cta: "Genera codice",
+          tapCta: true,
         },
       },
       {
         n: 4,
-        caption: "Condividi link o QR",
-        detail: "Invia il link via WhatsApp oppure fai inquadrare il QR Code.",
+        caption: "Condividi codice, link o QR",
+        detail: "Mandalo solo alla persona giusta: chi lo usa vede i dati del paziente.",
         screen: {
           header: "Invito pronto",
           bigLabel: "CODICE",
-          bigValue: "K7-42B",
+          bigValue: "K7M42BXA",
           rows: [
-            { label: "Copia link", sub: "familymed.app/invito/K7-42B", tone: "sage", target: true },
-            { label: "Mostra QR Code", sub: "Scansione istantanea" },
+            { label: "Copia link", sub: "Da inviare in privato", tone: "sage", target: true },
+            { label: "Mostra QR Code", sub: "Da inquadrare con il telefono" },
           ],
         },
       },
       {
         n: 5,
-        caption: "Gestisci ruoli e permessi",
-        detail: "Puoi promuovere, limitare o rimuovere un membro in qualsiasi momento.",
+        caption: "Gestisci ruoli e accessi",
+        detail: "Puoi nominare un altro principale o togliere l'accesso quando vuoi.",
         screen: {
-          header: "Membri",
+          header: "Gruppo di cura",
           sub: "3 persone",
           rows: [
-            { label: "Giulia — Sorella", sub: "Appena entrata", tone: "sage" },
-            { label: "Permessi", sub: "Vede terapie · registra dosi", target: true },
-            { label: "Rimuovi accesso", sub: "Revoca immediata", tone: "clay" },
+            { label: "Giulia · Sorella", sub: "Appena entrata", tone: "sage" },
+            { label: "Promuovi", sub: "Diventa principale", target: true },
+            { label: "Rimuovi", sub: "Perde subito l'accesso", tone: "clay" },
           ],
         },
       },
@@ -190,16 +182,12 @@ export const FAQ_VIDEOS: Record<string, TutorialProps> = {
       {
         n: 1,
         caption: "Arriva il promemoria",
-        detail:
-          "All'orario stabilito il telefono suona: vedi farmaco, dose e il countdown prima che diventi dimenticata.",
+        detail: "Con l'app aperta suona la sveglia. Ad app chiusa arriva una notifica, se l'hai attivata.",
         screen: {
-          header: "Promemoria",
-          bigLabel: "ORA",
+          header: "È ora",
+          bigLabel: "ADESSO",
           bigValue: "08:00",
-          rows: [
-            { label: "Cardioaspirina 100mg", sub: "1 compressa", tone: "clay" },
-            { label: "Scade tra 59:12", sub: "Poi risulta dimenticata", tone: "amber" },
-          ],
+          rows: [{ label: "Cardioaspirina", sub: "100 mg · 1 unità", tone: "clay" }],
           cta: "Apri",
           tapCta: true,
         },
@@ -207,11 +195,11 @@ export const FAQ_VIDEOS: Record<string, TutorialProps> = {
       {
         n: 2,
         caption: "Tocca il pulsante grande",
-        detail: "Un solo tap su «Ho preso la medicina». Nessun modulo, nessun passaggio in più.",
+        detail: "Un solo tocco su «Ho preso la medicina».",
         screen: {
           header: "Buongiorno, Mario",
-          sub: "Cardioaspirina · 100mg",
-          bigLabel: "PROSSIMO FARMACO",
+          sub: "Cardioaspirina · 100 mg",
+          bigLabel: "ADESSO",
           bigValue: "08:00",
           cta: "Ho preso la medicina",
           tapCta: true,
@@ -220,33 +208,28 @@ export const FAQ_VIDEOS: Record<string, TutorialProps> = {
       {
         n: 3,
         caption: "Non ora? Rimanda o salta",
-        detail:
-          "«Rimanda» è disponibile una volta sola e sposta la dose del tempo previsto dalla terapia. Se salti, indichi il motivo.",
+        detail: "Puoi rimandare una volta sola. Poi arriva un ultimo avviso.",
         screen: {
           header: "Cardioaspirina",
-          form: {
-            title: "Cosa vuoi fare?",
-            sub: "Dose delle 08:00",
-            fields: [
-              { label: "Azione", value: "Rimanda una volta", kind: "select", target: true },
-              { label: "Nuovo orario", value: "08:15", kind: "time" },
-              { label: "Motivo (se salti)", value: "Nausea", kind: "select" },
-              { label: "Avvisa la famiglia", value: "Sempre attivo", kind: "toggle" },
-            ],
-          },
+          sub: "Quando vuoi che te la ricordi?",
+          rows: [
+            { label: "10 min", tone: "sage", target: true },
+            { label: "30 min" },
+            { label: "1 ora" },
+            { label: "Salta", sub: "La dose risulta non presa", tone: "clay" },
+          ],
         },
       },
       {
         n: 4,
-        caption: "La famiglia lo vede subito",
-        detail: "La conferma arriva in tempo reale nella dashboard e nel centro notifiche di chi ti segue.",
+        caption: "Chi ti segue lo sa",
+        detail: "Vede chi ha confermato e a che ora. Se la dose è dimenticata riceve un avviso.",
         screen: {
           header: "Oggi",
-          sub: "Timeline",
+          sub: "Timeline di Mario",
           rows: [
-            { label: "08:02 · Presa", sub: "Cardioaspirina", tone: "sage" },
-            { label: "13:00 · In attesa", sub: "Metformina", tone: "amber" },
-            { label: "Marco è stato avvisato", sub: "Notifica inviata", target: true },
+            { label: "08:02 · Presa", sub: "Cardioaspirina", tone: "sage", target: true },
+            { label: "13:00 · Programmata", sub: "Metformina", tone: "amber" },
           ],
         },
       },
@@ -254,7 +237,7 @@ export const FAQ_VIDEOS: Record<string, TutorialProps> = {
   },
 
   "faq-parametri-vitali": {
-    chip: "FAQ · Diario salute",
+    chip: "FAQ · Piani Pro e Max",
     title: "Come registrare",
     titleAccent: "i parametri vitali",
     outro: "Parametro salvato!",
@@ -262,22 +245,22 @@ export const FAQ_VIDEOS: Record<string, TutorialProps> = {
       {
         n: 1,
         caption: "Apri «Parametri vitali»",
-        detail: "Pressione, glicemia, peso e saturazione in un unico diario.",
+        detail: "Pressione, glicemia, peso e saturazione. Con i piani Pro e Max.",
         screen: {
           header: "Menu",
           rows: [
             { label: "Terapie", sub: "Farmaci e orari" },
-            { label: "Parametri vitali", sub: "Diario della salute", tone: "sage", target: true },
-            { label: "Storico e report", sub: "PDF per il medico" },
+            { label: "Parametri vitali", sub: "Misure e andamento", tone: "sage", target: true },
+            { label: "Storico & Report", sub: "Aderenza e PDF" },
           ],
         },
       },
       {
         n: 2,
         caption: "Scegli il parametro",
-        detail: "Ogni tipo ha la sua unità di misura, già impostata per te.",
+        detail: "L'unità di misura è già impostata.",
         screen: {
-          header: "Nuova misurazione",
+          header: "Tipo parametro",
           rows: [
             { label: "Pressione arteriosa", sub: "mmHg", tone: "clay", target: true },
             { label: "Glicemia", sub: "mg/dL" },
@@ -289,34 +272,33 @@ export const FAQ_VIDEOS: Record<string, TutorialProps> = {
       {
         n: 3,
         caption: "Inserisci i valori",
-        detail:
-          "Sistolica, diastolica, battito, data/ora e una nota: sono esattamente i campi della modale di registrazione.",
+        detail: "Data e ora sono già compilate: cambiale se hai misurato prima.",
         screen: {
           header: "Parametri vitali",
           form: {
             title: "Pressione arteriosa",
-            sub: "Valori in mmHg",
             fields: [
-              { label: "Sistolica / Diastolica", value: "128 / 82", kind: "input" },
-              { label: "Battito (opzionale)", value: "72 bpm", kind: "input" },
-              { label: "Data e ora", value: "Oggi, 09:15", kind: "time", target: true },
-              { label: "Nota", value: "A digiuno", kind: "input" },
+              { label: "Sistolica (mmHg)", value: "128", kind: "input" },
+              { label: "Diastolica (mmHg)", value: "82", kind: "input" },
+              { label: "Battito (opzionale)", value: "72", kind: "input" },
+              { label: "Data e ora", value: "Oggi, 09:15", kind: "time" },
             ],
           },
-          cta: "Salva misurazione",
+          cta: "Registra misurazione",
+          tapCta: true,
         },
       },
       {
         n: 4,
-        caption: "Leggi grafici e trend",
-        detail: "Media mobile e variazione rispetto alla settimana precedente.",
+        caption: "Guarda l'andamento",
+        detail: "Media, confronto con il periodo prima e PDF da portare al medico.",
         screen: {
           header: "Andamento",
           sub: "Ultimi 30 giorni",
           rows: [
-            { label: "Media 126/80", sub: "Stabile", tone: "sage" },
-            { label: "▼ 4 mmHg", sub: "vs settimana scorsa", tone: "sage" },
-            { label: "Esporta PDF", sub: "Per il medico curante", target: true },
+            { label: "Media 126/80", sub: "mmHg", tone: "sage" },
+            { label: "▼ 4 mmHg", sub: "Rispetto a prima", tone: "sage" },
+            { label: "PDF completo", sub: "Da stampare o inviare", target: true },
           ],
         },
       },
@@ -324,57 +306,49 @@ export const FAQ_VIDEOS: Record<string, TutorialProps> = {
   },
 
   "faq-report-pdf": {
-    chip: "FAQ · Report",
+    chip: "FAQ · Piani Pro e Max",
     title: "Come scaricare",
     titleAccent: "il report PDF",
     outro: "PDF pronto!",
     steps: [
       {
         n: 1,
-        caption: "Apri «Storico e report»",
-        detail: "Tutte le dosi programmate, prese, saltate o dimenticate.",
+        caption: "Apri «Storico & Report»",
+        detail: "Il paziente lo trova nella pagina Terapie.",
         screen: {
           header: "Menu",
           rows: [
-            { label: "Scorte", sub: "Pillole rimanenti" },
-            { label: "Storico e report", sub: "Aderenza e PDF", tone: "sage", target: true },
+            { label: "Scorte", sub: "Unità rimanenti" },
+            { label: "Storico & Report", sub: "Aderenza e PDF", tone: "sage", target: true },
           ],
         },
       },
       {
         n: 2,
-        caption: "Scegli paziente e periodo",
-        detail: "7, 30 o 90 giorni: i numeri si aggiornano all'istante.",
+        caption: "Scegli il periodo",
+        detail: "Con il piano Free vedi 7 giorni. Con Pro e Max anche 30 e 90.",
         screen: {
-          header: "Storico",
+          header: "Storico & Report",
           sub: "Mario Rossi",
           rows: [
-            { label: "7 giorni", sub: "Ultima settimana" },
-            { label: "30 giorni", sub: "Ultimo mese", tone: "sage", target: true },
-            { label: "90 giorni", sub: "Ultimo trimestre" },
+            { label: "7 giorni" },
+            { label: "30 giorni", tone: "sage", target: true },
+            { label: "90 giorni" },
           ],
         },
       },
       {
         n: 3,
-        caption: "Filtra terapie e stati",
-        detail:
-          "Selezioni paziente, periodo, quali farmaci includere e quali stati mostrare: il PDF rispetta gli stessi filtri.",
+        caption: "Filtra se ti serve",
+        detail: "Solo alcuni farmaci o solo alcuni stati: il PDF usa gli stessi filtri.",
         screen: {
-          header: "Storico e report",
+          header: "Storico & Report",
           form: {
             title: "Filtri",
             sub: "Valgono anche per il PDF",
             fields: [
-              { label: "Paziente", value: "Mario Rossi", kind: "select" },
-              { label: "Periodo", value: "Ultimi 30 giorni", kind: "select" },
-              {
-                label: "Terapie incluse",
-                value: "",
-                kind: "chips",
-                options: ["Cardioaspirina", "Metformina", "+1"],
-              },
-              { label: "Stati", value: "Prese · Dimenticate", kind: "select", target: true },
+              { label: "Terapie", value: "", kind: "chips", options: ["Cardioaspirina", "Metformina"] },
+              { label: "Stato", value: "", kind: "chips", options: ["Dimenticate", "Confermate"], target: true },
             ],
           },
         },
@@ -382,13 +356,13 @@ export const FAQ_VIDEOS: Record<string, TutorialProps> = {
       {
         n: 4,
         caption: "Scarica il PDF",
-        detail: "Riepilogo aderenza, dettaglio giornaliero e breakdown per farmaco.",
+        detail: "Aderenza, dettaglio giorno per giorno e per farmaco.",
         screen: {
           header: "Aderenza",
           bigLabel: "ULTIMI 30 GIORNI",
           bigValue: "94%",
           rows: [{ label: "78 dosi prese", sub: "5 dimenticate", tone: "sage" }],
-          cta: "Scarica PDF",
+          cta: "Scarica PDF 30gg",
           tapCta: true,
         },
       },
@@ -399,61 +373,56 @@ export const FAQ_VIDEOS: Record<string, TutorialProps> = {
     chip: "FAQ · Scorte",
     title: "Come gestire",
     titleAccent: "le scorte di farmaci",
-    outro: "Non resti mai senza!",
+    outro: "Scorta aggiornata!",
     steps: [
       {
         n: 1,
         caption: "Apri «Scorte»",
-        detail: "Ogni terapia ha il suo magazzino di pillole rimanenti.",
+        detail: "Vedi quante unità restano e per quanti giorni bastano.",
         screen: {
           header: "Menu",
           rows: [
             { label: "Terapie", sub: "Farmaci e orari" },
-            { label: "Scorte", sub: "Pillole rimanenti", tone: "sage", target: true },
+            { label: "Scorte", sub: "Unità rimanenti", tone: "sage", target: true },
           ],
         },
       },
       {
         n: 2,
-        caption: "Registra la confezione",
-        detail:
-          "Pillole per confezione, numero di confezioni e soglia di avviso: lo scarico è automatico a ogni dose confermata.",
+        caption: "Hai comprato una confezione?",
+        detail: "Tocca «Confezione»: le unità si aggiungono a quelle rimaste.",
         screen: {
           header: "Scorte",
-          form: {
-            title: "Cardioaspirina 100mg",
-            sub: "Aggiorna magazzino",
-            fields: [
-              { label: "Dosi rimanenti", value: "6", kind: "input" },
-              { label: "Pillole per confezione", value: "30", kind: "input", target: true },
-              { label: "N° confezioni acquistate", value: "1", kind: "input" },
-              { label: "Soglia allerta", value: "7 dosi", kind: "input" },
-            ],
-          },
-          cta: "Aggiorna scorta",
+          sub: "Mario Rossi",
+          rows: [{ label: "Cardioaspirina", sub: "6 rimaste · circa 6 giorni", tone: "amber" }],
+          cta: "+ Confezione",
+          tapCta: true,
         },
       },
       {
         n: 3,
-        caption: "Chi viene avvisato",
-        detail: "Sotto la soglia parte la notifica «scorta in esaurimento», anche ai caregiver.",
+        caption: "Il numero non torna?",
+        detail: "Correggilo da Terapie, «Modifica». Per unità perse o rotte usa Eccezioni.",
         screen: {
-          header: "Avvisi",
-          rows: [
-            { label: "Avvisa sotto 7 dosi", sub: "≈ una settimana", tone: "amber", target: true },
-            { label: "Notifica alla famiglia", sub: "Anche ai caregiver", tone: "sage" },
-          ],
+          header: "Terapie",
+          form: {
+            title: "Cardioaspirina",
+            fields: [
+              { label: "Unità rimaste ora", value: "34", kind: "input", target: true },
+              { label: "Soglia allerta", value: "10", kind: "input" },
+            ],
+          },
+          cta: "Salva modifiche",
         },
       },
       {
         n: 4,
-        caption: "Ricevi l'avviso in tempo",
-        detail: "Hai il tempo di passare in farmacia prima che finiscano.",
+        caption: "Sotto soglia ti avvisiamo",
+        detail: "L'avviso arriva a chi segue il paziente, al massimo una volta al giorno.",
         screen: {
           header: "Notifiche",
           rows: [
-            { label: "Scorta in esaurimento", sub: "Cardioaspirina · 5 rimaste", tone: "clay" },
-            { label: "Segna come riordinata", sub: "Chiudi l'avviso", target: true },
+            { label: "Scorta bassa", sub: "Cardioaspirina · 10 unità", tone: "clay", target: true },
           ],
         },
       },
@@ -469,67 +438,62 @@ export const FAQ_VIDEOS: Record<string, TutorialProps> = {
       {
         n: 1,
         caption: "Apri FamilyMed nel browser",
-        detail: "Su iPhone usa Safari, su Android usa Chrome: vai su familymed.app e accedi.",
+        detail: "Su iPhone usa Safari, su Android usa Chrome.",
         screen: {
           header: "Browser",
-          sub: "familymed.app",
           rows: [
-            { label: "Safari · iPhone", sub: "Il browser di Apple", tone: "sage", target: true },
-            { label: "Chrome · Android", sub: "Il browser di Google", tone: "sage" },
+            { label: "Safari", sub: "iPhone e iPad", tone: "sage", target: true },
+            { label: "Chrome", sub: "Android", tone: "sage" },
           ],
         },
       },
       {
         n: 2,
         caption: "iPhone: tocca «Condividi»",
-        detail: "È l'icona con la freccia verso l'alto, nella barra in basso di Safari.",
+        detail: "È l'icona con la freccia verso l'alto. Se non la vedi, apri prima il menu ⋯",
         screen: {
           header: "Safari",
-          sub: "Barra in basso",
           rows: [
             { label: "Condividi ↑", sub: "Tocca qui", tone: "sage", target: true },
-            { label: "Segnalibri", sub: "Non serve" },
-            { label: "Schede", sub: "Non serve" },
+            { label: "Segnalibri" },
+            { label: "Schede" },
           ],
         },
       },
       {
         n: 3,
-        caption: "iPhone: «Aggiungi alla schermata Home»",
-        detail: "Scorri il menu di condivisione, tocca la voce e conferma con «Aggiungi».",
+        caption: "Scegli «Aggiungi alla schermata Home»",
+        detail: "Scorri il menu, tocca la voce e conferma con «Aggiungi».",
         screen: {
           header: "Condividi",
           rows: [
-            { label: "Aggiungi ai preferiti", sub: "Salva il sito" },
-            { label: "Aggiungi alla schermata Home", sub: "Installa FamilyMed", tone: "sage", target: true },
+            { label: "Aggiungi ai preferiti" },
+            { label: "Aggiungi alla schermata Home", tone: "sage", target: true },
           ],
-          cta: "Aggiungi",
         },
       },
       {
         n: 4,
-        caption: "Android: menu ⋮ → «Installa app»",
-        detail: "In Chrome tocca i tre puntini in alto a destra e scegli Installa app (o Aggiungi a schermata Home).",
+        caption: "Android: menu ⋮, «Installa app»",
+        detail: "Su alcuni telefoni la voce si chiama «Aggiungi a schermata Home».",
         screen: {
           header: "Chrome ⋮",
           rows: [
-            { label: "Nuova scheda", sub: "Non serve" },
-            { label: "Installa app", sub: "Aggiungi a schermata Home", tone: "sage", target: true },
-            { label: "Cronologia", sub: "Non serve" },
+            { label: "Nuova scheda" },
+            { label: "Installa app", tone: "sage", target: true },
+            { label: "Cronologia" },
           ],
-          cta: "Installa",
-          tapCta: true,
         },
       },
       {
         n: 5,
-        caption: "Trovi l'icona sulla Home",
-        detail: "FamilyMed si apre a schermo intero come una vera app, con i promemoria sempre pronti.",
+        caption: "Apri l'app e attiva gli avvisi",
+        detail: "Vai su Impostazioni, «Avvisi ad app chiusa». Fallo su ogni telefono che usi.",
         screen: {
-          header: "Schermata Home",
+          header: "Impostazioni",
           rows: [
-            { label: "FamilyMed", sub: "App installata · apri", tone: "sage", target: true },
-            { label: "Promemoria attivi", sub: "Anche a schermo bloccato", tone: "clay" },
+            { label: "Avvisi ad app chiusa", sub: "Attiva su questo dispositivo", tone: "sage", target: true },
+            { label: "App installata", sub: "Si apre a schermo intero" },
           ],
         },
       },

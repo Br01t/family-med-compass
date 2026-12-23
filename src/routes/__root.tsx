@@ -1,3 +1,4 @@
+import { AuthGate } from "@/components/AuthGate";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   Outlet,
@@ -15,9 +16,11 @@ import { Toaster } from "../components/ui/sonner";
 import { InstallBanner } from "../components/InstallBanner";
 
 import { AlarmRinger } from "../components/AlarmRinger";
+import { ConsentGate } from "../components/ConsentGate";
 import { primeAlarmAudio } from "../lib/alarm-audio";
 import { MaintenancePage } from "../components/MaintenancePage";
 import { logger } from "@/lib/logger";
+import { reportClientError } from "@/lib/report-client-error";
 
 // 🔒 MODALITÀ MANUTENZIONE — metti a false per riattivare il sito
 const MAINTENANCE_MODE = true;
@@ -44,9 +47,10 @@ function NotFoundComponent() {
   );
 }
 
-function ErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
+function ErrorComponent({ error, reset }: { error: unknown; reset: () => void }) {
   logger.error("[root] Errore SSR/render non gestito", error);
   const router = useRouter();
+  useEffect(() => reportClientError(error), [error]);
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
@@ -156,12 +160,19 @@ function RootComponent() {
       );
       return;
     }
-    window.addEventListener("load", () => {
+    const register = () => {
       navigator.serviceWorker
         .register("/sw.js")
         .then((reg) => logger.info("[SW] Registered", { scope: reg.scope }))
         .catch((err) => logger.warn("[SW] Registration failed", err));
-    });
+    };
+    // Se la pagina è già caricata quando React parte, "load" non arriva più.
+    if (document.readyState === "complete") {
+      register();
+      return;
+    }
+    window.addEventListener("load", register, { once: true });
+    return () => window.removeEventListener("load", register);
   }, []);
 
   useEffect(() => {
@@ -185,6 +196,8 @@ function RootComponent() {
         <Outlet />
         <Toaster position="top-center" richColors />
         <InstallBanner />
+        <AuthGate />
+        <ConsentGate />
         <AlarmRinger />
       </FamilyMedProvider>
     </QueryClientProvider>

@@ -1,5 +1,8 @@
 import type { DoseStatus, FamilyMedData, MedicationEvent, Recurrence, Therapy } from "./mock-data";
 
+/** Attesa minima prima di segnare una dose come dimenticata (process_dose_schedule nel database). */
+export const MIN_TIMEOUT_MINUTES = 30;
+
 export type ScheduledDose = {
   id: string; // stable id (therapyId + iso)
   therapy: Therapy;
@@ -49,9 +52,8 @@ function computeStatus(
     const reminderBefore = Math.abs(reminderIntervals?.[0] ?? 10);
     return minutesUntilScheduled <= reminderBefore ? "reminder" : "scheduled";
   }
-  // Superata la deadline massima (timeoutMinutes) la dose è
-  // definitivamente "dimenticata": non si può più confermare dal paziente.
-  if (minutesFromScheduled >= timeoutMinutes) return "missed";
+  // Superato il tempo massimo la dose è "dimenticata" (stesso minimo di 30 minuti del server).
+  if (minutesFromScheduled >= Math.max(MIN_TIMEOUT_MINUTES, timeoutMinutes)) return "missed";
   return "due";
 }
 
@@ -66,6 +68,11 @@ function buildEventMap(events: MedicationEvent[]): Map<string, MedicationEvent> 
   return map;
 }
 
+/**
+ * Dosi di un giorno. Per il passato contano solo quelle davvero registrate dal server: il piano di
+ * OGGI non dice cosa era previsto ieri. Altrimenti cambiare un orario, sospendere una terapia o
+ * crearla nel pomeriggio faceva comparire dosi "dimenticate" mai esistite e crollare l'aderenza.
+ */
 export function getDosesForPatientOnDate(
   data: FamilyMedData,
   patientId: string,
@@ -75,44 +82,60 @@ export function getDosesForPatientOnDate(
 ): ScheduledDose[] {
   const dayStart = new Date(date);
   dayStart.setHours(0, 0, 0, 0);
+  const dayEnd = new Date(dayStart);
+  dayEnd.setDate(dayEnd.getDate() + 1);
 
   const eventMap = prebuiltEventMap ?? buildEventMap(data.events);
+  const doses = new Map<string, ScheduledDose>();
+  const add = (therapy: Therapy, scheduledAt: Date, event?: MedicationEvent) => {
+    const id = makeDoseId(therapy.id, scheduledAt);
+    const status = computeStatus(scheduledAt, therapy.timeoutMinutes, therapy.reminderIntervals, event, now);
+    doses.set(id, { id, therapy, scheduledAt, event, status });
+  };
 
-  const doses: ScheduledDose[] = [];
-  for (let i = 0; i < data.therapies.length; i++) {
-    const therapy = data.therapies[i];
-    if (therapy.patientId !== patientId) continue;
-    if (!therapy.active || therapy.suspended) continue;
+  for (const therapy of data.therapies) {
+    if (therapy.patientId !== patientId || !therapy.active || therapy.suspended) continue;
     if (!scheduledOnDate(therapy.recurrence, dayStart, therapy.startDate)) continue;
-    if (therapy.endDate && new Date(therapy.endDate) < dayStart) continue;
-
-    for (let j = 0; j < therapy.times.length; j++) {
-      const time = therapy.times[j];
+    if (therapy.endDate && new Date(therapy.endDate + "T23:59:59") < dayStart) continue;
+    for (const time of therapy.times) {
       const [h, m] = time.split(":").map(Number);
       const scheduledAt = new Date(dayStart);
       scheduledAt.setHours(h, m, 0, 0);
-
-      const targetMs = Math.round(scheduledAt.getTime() / 60_000) * 60_000;
-      const event = eventMap.get(`${therapy.id}@${targetMs}`);
-
-      const status = computeStatus(
-        scheduledAt,
-        therapy.timeoutMinutes,
-        therapy.reminderIntervals,
-        event,
-        now,
-      );
-
-      doses.push({
-        id: makeDoseId(therapy.id, scheduledAt),
-        therapy,
-        scheduledAt,
-        event,
-        status,
-      });
+      const event = eventMap.get(`${therapy.id}@${scheduledAt.getTime()}`);
+      // cinque minuti di margine: il tempo che il server registri la dose
+      if (!event && scheduledAt.getTime() < now.getTime() - 5 * 60_000) continue;
+      add(therapy, scheduledAt, event);
     }
   }
-  return doses.sort((a, b) => a.scheduledAt.getTime() - b.scheduledAt.getTime());
+
+  // Dosi passate registrate con un piano diverso da quello attuale.
+  for (const event of eventMap.values()) {
+    if (event.patientId !== patientId) continue;
+    const at = Math.round(new Date(event.scheduledAt).getTime() / 60_000) * 60_000;
+    if (at < dayStart.getTime() || at >= dayEnd.getTime() || at > now.getTime()) continue;
+    const therapy = data.therapies.find((t) => t.id === event.therapyId);
+    if (!therapy || doses.has(makeDoseId(therapy.id, new Date(at)))) continue;
+    // aperta su una terapia ferma: non è una dose da prendere né da contare
+    if (event.status === "scheduled" && (!therapy.active || therapy.suspended)) continue;
+    add(therapy, new Date(at), event);
+  }
+  return Array.from(doses.values()).sort((a, b) => a.scheduledAt.getTime() - b.scheduledAt.getTime());
+}
+
+/** Conta nell'aderenza: né futura né ancora in tempo per essere confermata. */
+export function isSettled(dose: ScheduledDose, now: Date): boolean {
+  return dose.scheduledAt <= now && dose.status !== "due" && dose.status !== "snoozed";
+}
+
+/** Dosi il cui orario è arrivato e che nessuno ha ancora confermato, di tutti i pazienti indicati. */
+export function getOpenDoses(data: FamilyMedData, patientIds: string[], now: Date = new Date()): ScheduledDose[] {
+  const yesterday = new Date(now);
+  yesterday.setDate(yesterday.getDate() - 1); // una dose delle 23:30 è ancora aperta dopo mezzanotte
+  const eventMap = buildEventMap(data.events);
+  return patientIds
+    .flatMap((id) => [yesterday, now].flatMap((d) => getDosesForPatientOnDate(data, id, d, now, eventMap)))
+    .filter((d) => (d.status === "due" || d.status === "snoozed") && d.scheduledAt <= now)
+    .sort((a, b) => a.scheduledAt.getTime() - b.scheduledAt.getTime());
 }
 
 // Ritardo (in minuti) tra orario programmato e conferma, se la dose è stata
@@ -132,10 +155,11 @@ export function wasTakenLate(dose: ScheduledDose): boolean {
   if (dose.status !== "taken") return false;
   const delay = doseDelayMinutes(dose);
   if (delay === null) return false;
-  return delay >= dose.therapy.timeoutMinutes;
+  return delay >= Math.max(MIN_TIMEOUT_MINUTES, dose.therapy.timeoutMinutes);
 }
 
-export function getAdherenceForPatient(data: FamilyMedData, patientId: string, days = 7): number {
+/** null = nel periodo non c'era nessuna dose da prendere. */
+export function getAdherenceForPatient(data: FamilyMedData, patientId: string, days = 7): number | null {
   const now = new Date();
   const eventMap = buildEventMap(data.events);
   let total = 0;
@@ -146,14 +170,18 @@ export function getAdherenceForPatient(data: FamilyMedData, patientId: string, d
     const doses = getDosesForPatientOnDate(data, patientId, d, now, eventMap);
     for (let j = 0; j < doses.length; j++) {
       const dose = doses[j];
-      if (dose.scheduledAt > now) continue;
+      if (!isSettled(dose, now)) continue;
       total++;
       if (dose.status === "taken") taken++;
     }
   }
-  if (total === 0) return 100;
+  if (total === 0) return null;
   return Math.round((taken / total) * 100);
 }
+
+/** "82 anni", oppure niente se l'anno di nascita non è stato inserito. */
+export const ageLabel = (birthYear?: number | null) =>
+  birthYear ? `${new Date().getFullYear() - birthYear} anni` : "";
 
 export function getNextDose(data: FamilyMedData, patientId: string): ScheduledDose | undefined {
   const now = new Date();
@@ -204,6 +232,13 @@ export const statusDot: Record<DoseStatus, string> = {
   taken: "bg-success",
   skipped: "bg-destructive",
 };
+
+/** "unità" va bene per compresse, gocce, fiale: la forma del farmaco non la conosciamo. */
+export const doseUnits = (quantity: number) => `${formatUnits(quantity)} unità`;
+/** 0.5 -> "0,5" */
+export function formatUnits(n: number): string {
+  return n.toLocaleString("it-IT", { maximumFractionDigits: 2 });
+}
 
 export function recurrenceLabel(r: Recurrence): string {
   switch (r.kind) {

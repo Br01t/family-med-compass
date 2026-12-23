@@ -1,3 +1,4 @@
+import { errorText } from "@/lib/utils";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { ShieldCheck, ShieldOff, Loader2 } from "lucide-react";
@@ -58,7 +59,7 @@ export function MfaSecurityCard() {
       setPendingFactorId(data.id);
     } catch (error) {
       toast.error("Impossibile avviare l'attivazione", {
-        description: error instanceof Error ? error.message : "Riprova tra poco.",
+        description: errorText(error, "Riprova tra poco."),
       });
       setEnrolling(false);
     }
@@ -123,7 +124,7 @@ export function MfaSecurityCard() {
       await refreshFactors();
     } catch (error) {
       toast.error("Impossibile disattivare", {
-        description: error instanceof Error ? error.message : "Riprova tra poco.",
+        description: errorText(error, "Riprova tra poco."),
       });
     }
   };

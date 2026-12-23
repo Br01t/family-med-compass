@@ -43,6 +43,8 @@ const KIND_META: Record<
   snoozed: { label: "Rimandata", icon: Clock, tone: "bg-warning/15 text-warning-foreground" },
   skipped: { label: "Rifiutata", icon: XCircle, tone: "bg-destructive/10 text-destructive" },
   low_stock: { label: "Scorta bassa", icon: Package, tone: "bg-orange-100 text-orange-800" },
+  care_due: { label: "È ora", icon: AlertOctagon, tone: "bg-warning/20 text-warning-foreground" },
+  care_post: { label: "Da confermare", icon: Clock, tone: "bg-warning/15 text-warning-foreground" },
   info: { label: "Info", icon: Info, tone: "bg-secondary text-muted-foreground" },
 };
 

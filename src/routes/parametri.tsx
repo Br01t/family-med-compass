@@ -27,7 +27,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { supabase } from "@/integrations/supabase/client";
-import { useFamilyMed } from "@/lib/store";
+import { useFamilyMed, usePatientPlan } from "@/lib/store";
 import { cn } from "@/lib/utils";
 import { useFeatureToggles } from "@/lib/feature-toggles";
 import { DisabledFeatureBanner } from "@/components/DisabledFeatureBanner";
@@ -123,9 +123,10 @@ const VITAL_COLUMNS =
 const VITALS_CACHE = new Map<string, { rows: VitalRow[]; fetchedAt: number }>();
 const VITALS_CACHE_TTL_MS = 2 * 60 * 1000; // 2 minuti
 
+/** Verifica se la sezione è attiva. Il contenuto è un componente a parte perché
+ *  React non ammette hook dopo un `return` condizionale. */
 function VitalSignsPage() {
-  const { data, user, userProfile, subscriptionPlan } = useFamilyMed();
-  const limits = getPlanLimits(subscriptionPlan);
+  const { userProfile } = useFamilyMed();
   const { toggles } = useFeatureToggles();
   const isPatient = userProfile?.role === "paziente";
 
@@ -137,6 +138,14 @@ function VitalSignsPage() {
     );
   }
 
+
+  return <VitalSignsPageContent />;
+}
+
+function VitalSignsPageContent() {
+  const { data, user, userProfile, subscriptionPlan } = useFamilyMed();
+  const isPatient = userProfile?.role === "paziente";
+
   const defaultPatient =
     (user && data.patients.find((p) => p.userId === user.id)) ??
     data.patients.find((p) => p.id === data.currentPatientId) ??
@@ -146,6 +155,8 @@ function VitalSignsPage() {
   useEffect(() => {
     if (!patientId && defaultPatient) setPatientId(defaultPatient.id);
   }, [defaultPatient, patientId]);
+  const patientPlan = usePatientPlan(patientId);
+  const limits = getPlanLimits(patientPlan);
 
   const [kind, setKind] = useState<Kind>("blood_pressure");
   const [period, setPeriod] = useState<PeriodKey>("30");
@@ -208,6 +219,10 @@ function VitalSignsPage() {
 
   const submit = async () => {
     if (!patientId) return;
+    if (!limits.vitalParameters) {
+      toast.info("I parametri vitali sono inclusi nei piani Pro e Max.");
+      return;
+    }
     const primary = parseFloat(v1.replace(",", "."));
     if (!Number.isFinite(primary)) {
       toast.error("Inserisci un valore valido");
@@ -401,23 +416,29 @@ function VitalSignsPage() {
     toast.success("Report PDF generato");
   };
 
-  const retentionLabel = subscriptionPlan === "max" ? "5 anni" : "24 mesi";
+  const retentionLabel = patientPlan === "max" ? "5 anni" : "24 mesi";
 
   const body = (
     <div className="space-y-6">
+      {!limits.vitalParameters && (
+        <p className="rounded-2xl border border-border/60 bg-secondary/40 p-3 text-sm">
+          Questo paziente è sul tuo piano Free: per registrare i suoi parametri serve un tuo piano Pro o
+          Max. Il piano del gruppo in cui sei stato invitato vale solo per i pazienti di quel gruppo.
+        </p>
+      )}
       {/* Nota conservazione dati: coerente con il testo già usato per il Registro attività */}
       <p className="text-xs text-muted-foreground">
         Le misurazioni recenti (ultimi 90 giorni) restano intatte; oltre i 90 giorni ne conserviamo
         una al giorno per mantenere il trend nel tempo. Storico conservato per {retentionLabel}{" "}
-        (piano {subscriptionPlan === "max" ? "Max" : "Pro"}).
+        (piano {patientPlan === "max" ? "Max" : "Pro"}).
       </p>
 
       {/* Selettore paziente (solo caregiver con più pazienti) */}
       {!isPatient && data.patients.length > 1 && (
         <div className="rounded-2xl border bg-card p-4">
-          <Label className="text-xs uppercase tracking-wide text-muted-foreground">Paziente</Label>
+          <Label className="text-xs uppercase tracking-wide text-muted-foreground" htmlFor="vital-7">Paziente</Label>
           <Select value={patientId} onValueChange={setPatientId}>
-            <SelectTrigger className="mt-2">
+            <SelectTrigger id="vital-7" className="mt-2">
               <SelectValue placeholder="Seleziona paziente" />
             </SelectTrigger>
             <SelectContent>
@@ -483,9 +504,9 @@ function VitalSignsPage() {
       <section className="rounded-2xl border bg-card p-4">
         <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end">
           <div className="min-w-0 flex-1 sm:min-w-[180px]">
-            <Label className="text-xs uppercase tracking-wide text-muted-foreground">Periodo</Label>
+            <Label className="text-xs uppercase tracking-wide text-muted-foreground" htmlFor="vital-8">Periodo</Label>
             <Select value={period} onValueChange={(v) => setPeriod(v as PeriodKey)}>
-              <SelectTrigger className="mt-2">
+              <SelectTrigger id="vital-8" className="mt-2">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -498,11 +519,11 @@ function VitalSignsPage() {
             </Select>
           </div>
           <div className="min-w-0 flex-1 sm:min-w-[180px]">
-            <Label className="text-xs uppercase tracking-wide text-muted-foreground">
+            <Label className="text-xs uppercase tracking-wide text-muted-foreground" htmlFor="vital-9">
               Tipo parametro
             </Label>
             <Select value={kind} onValueChange={(v) => setKind(v as Kind)}>
-              <SelectTrigger className="mt-2">
+              <SelectTrigger id="vital-9" className="mt-2">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -569,8 +590,8 @@ function VitalSignsPage() {
           {kind === "blood_pressure" ? (
             <>
               <div>
-                <Label>Sistolica (mmHg)</Label>
-                <Input
+                <Label htmlFor="vital-1">Sistolica (mmHg)</Label>
+                <Input id="vital-1"
                   inputMode="numeric"
                   value={v1}
                   onChange={(e) => setV1(e.target.value)}
@@ -578,8 +599,8 @@ function VitalSignsPage() {
                 />
               </div>
               <div>
-                <Label>Diastolica (mmHg)</Label>
-                <Input
+                <Label htmlFor="vital-2">Diastolica (mmHg)</Label>
+                <Input id="vital-2"
                   inputMode="numeric"
                   value={v2}
                   onChange={(e) => setV2(e.target.value)}
@@ -587,8 +608,8 @@ function VitalSignsPage() {
                 />
               </div>
               <div>
-                <Label>Battito (bpm) — opzionale</Label>
-                <Input
+                <Label htmlFor="vital-3">Battito (bpm) — opzionale</Label>
+                <Input id="vital-3"
                   inputMode="numeric"
                   value={pulse}
                   onChange={(e) => setPulse(e.target.value)}
@@ -598,8 +619,8 @@ function VitalSignsPage() {
             </>
           ) : (
             <div>
-              <Label>Valore ({KINDS[kind].unit})</Label>
-              <Input
+              <Label htmlFor="vital-4">Valore ({KINDS[kind].unit})</Label>
+              <Input id="vital-4"
                 inputMode="decimal"
                 value={v1}
                 onChange={(e) => setV1(e.target.value)}
@@ -609,8 +630,8 @@ function VitalSignsPage() {
           )}
 
           <div>
-            <Label>Data e ora</Label>
-            <Input
+            <Label htmlFor="vital-5">Data e ora</Label>
+            <Input id="vital-5"
               type="datetime-local"
               value={measuredAt}
               onChange={(e) => setMeasuredAt(e.target.value)}
@@ -618,8 +639,8 @@ function VitalSignsPage() {
           </div>
 
           <div className="md:col-span-2">
-            <Label>Note — opzionale</Label>
-            <Textarea
+            <Label htmlFor="vital-6">Note — opzionale</Label>
+            <Textarea id="vital-6"
               value={note}
               onChange={(e) => setNote(e.target.value)}
               placeholder="Es. a digiuno, dopo camminata, ecc."

@@ -44,10 +44,12 @@ export function saveFeatureToggles(toggles: FeatureToggles): void {
 }
 
 export function useFeatureToggles() {
-  const [toggles, setToggles] = useState<FeatureToggles>(getFeatureToggles);
+  // Il primo render deve coincidere con quello del server, che non vede localStorage.
+  const [toggles, setToggles] = useState<FeatureToggles>(DEFAULT_FEATURE_TOGGLES);
 
   useEffect(() => {
     const handleUpdate = () => setToggles(getFeatureToggles());
+    handleUpdate();
     window.addEventListener("familymed_feature_toggles_updated", handleUpdate);
     window.addEventListener("storage", handleUpdate);
     return () => {

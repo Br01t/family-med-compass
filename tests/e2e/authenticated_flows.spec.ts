@@ -42,9 +42,9 @@ test.describe("Terapie", () => {
       await page.goto("/terapie");
       await clickWhenReady(page, "#add-therapy-btn");
 
-      await page.locator("#therapy-name-input").fill(name);
-      await page.locator("#therapy-dosage-input").fill("10mg");
-      await page.locator("#therapy-notes-input").fill("Terapia creata dal test E2E");
+      await page.locator('[data-testid="therapy-name-input"]').fill(name);
+      await page.locator('[data-testid="therapy-dosage-input"]').fill("10mg");
+      await page.locator('[data-testid="therapy-notes-input"]').fill("Terapia creata dal test E2E");
       // Su Pro/Max le due foto sono obbligatorie ("Foto terapia mancanti")
       await page.locator("#therapy-photo-drug").setInputFiles({ name: "farmaco.png", mimeType: "image/png", buffer: PNG_1X1 });
       await page.locator("#therapy-photo-package").setInputFiles({ name: "confezione.png", mimeType: "image/png", buffer: PNG_1X1 });
@@ -79,9 +79,9 @@ test.describe("Terapie", () => {
       await page.goto("/terapie");
       await clickWhenReady(page, "#add-therapy-btn");
 
-      await page.locator("#therapy-name-input").fill(name);
-      await page.locator("#therapy-dosage-input").fill("5mg");
-      await page.locator("#therapy-notes-input").fill("Non deve essere salvata");
+      await page.locator('[data-testid="therapy-name-input"]').fill(name);
+      await page.locator('[data-testid="therapy-dosage-input"]').fill("5mg");
+      await page.locator('[data-testid="therapy-notes-input"]').fill("Non deve essere salvata");
       await page.locator("#save-therapy-btn").click();
 
       await withUi(page, () => expect(page.getByText("Limite Terapie Attive Raggiunto")).toBeVisible({ timeout: 15_000 }));

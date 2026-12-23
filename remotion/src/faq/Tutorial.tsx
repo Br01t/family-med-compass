@@ -212,7 +212,7 @@ const StepScene: React.FC<{ step: Step; total: number }> = ({ step, total }) => 
     : targetFieldIdx >= 0
       ? fieldY(targetFieldIdx)
       : rowY(targetIdx);
-  const cursorX = interpolate(travel, [0, 1], [400, 250]);
+  const cursorX = interpolate(travel, [0, 1], [440, 385]);
   const cursorY = interpolate(travel, [0, 1], [820, cursorTargetY]);
 
 
@@ -222,8 +222,8 @@ const StepScene: React.FC<{ step: Step; total: number }> = ({ step, total }) => 
         fontFamily: FONT,
         flexDirection: "row",
         alignItems: "center",
-        padding: "0 130px",
-        gap: 90,
+        padding: "0 190px 0 130px",
+        gap: 60,
       }}
     >
       <div
@@ -289,7 +289,7 @@ const StepScene: React.FC<{ step: Step; total: number }> = ({ step, total }) => 
         <Phone
           style={{
             position: "relative",
-            transform: `translateY(${interpolate(enter, [0, 1], [70, 0])}px) scale(${0.9 * breathe})`,
+            transform: `translateY(${interpolate(enter, [0, 1], [70, 0])}px) scale(${1.14 * breathe})`,
           }}
         >
 
@@ -305,7 +305,7 @@ const StepScene: React.FC<{ step: Step; total: number }> = ({ step, total }) => 
               <div style={{ fontSize: 18, fontWeight: 800, letterSpacing: 2, color: C.inkSoft }}>
                 {step.screen.bigLabel}
               </div>
-              <div style={{ fontSize: 72, fontWeight: 900, color: C.sage, letterSpacing: -2.5 }}>
+              <div style={{ fontSize: step.screen.bigValue.length > 6 ? 54 : 72, lineHeight: "87px", fontWeight: 900, color: C.sage, letterSpacing: -2.5 }}>
                 {step.screen.bigValue}
               </div>
             </div>
@@ -539,7 +539,7 @@ const Outro: React.FC<{ text: string }> = ({ text }) => {
           {text}
         </div>
         <div style={{ fontSize: 34, color: C.inkSoft, marginTop: 24, fontWeight: 700 }}>
-          FamilyMed · familymed.app
+          FamilyMed
         </div>
       </div>
     </AbsoluteFill>

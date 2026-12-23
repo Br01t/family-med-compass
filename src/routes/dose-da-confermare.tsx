@@ -1,11 +1,12 @@
-import { useMemo, useState } from "react";
+import { doseUnits } from "@/lib/therapy";
+import { useEffect, useMemo, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { AlertTriangle, Check, Pill, XCircle } from "lucide-react";
 import { toast } from "sonner";
 import { AppShell } from "@/components/AppShell";
 import { Button } from "@/components/ui/button";
 import { useFamilyMed } from "@/lib/store";
-import { CAREGIVER_ACK_TAG, formatTime, isDoseAcknowledged } from "@/lib/therapy";
+import { CAREGIVER_ACK_TAG, formatTime, getOpenDoses, isDoseAcknowledged, statusLabel, type ScheduledDose } from "@/lib/therapy";
 import type { MedicationEvent } from "@/lib/mock-data";
 import { cn } from "@/lib/utils";
 import { hapticTap } from "@/lib/feedback";
@@ -28,7 +29,7 @@ export const Route = createFileRoute("/dose-da-confermare")({
 const ACK_TAG = CAREGIVER_ACK_TAG;
 
 function DoseDaConfermarePage() {
-  const { data, user, confirmDose, acknowledgeDose, subscriptionPlan } = useFamilyMed();
+  const { data, user, confirmDose, skipDose, acknowledgeDose, subscriptionPlan } = useFamilyMed();
   const [patientFilter, setPatientFilter] = useState<string>("");
   const [busy, setBusy] = useState<string | null>(null);
 
@@ -49,6 +50,40 @@ function DoseDaConfermarePage() {
           new Date(b.scheduledAt).getTime() - new Date(a.scheduledAt).getTime(),
       );
   }, [data.events, patientFilter, subscriptionPlan]);
+
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(new Date()), 30_000);
+    return () => window.clearInterval(timer);
+  }, []);
+  const open = useMemo(
+    () =>
+      getOpenDoses(
+        data,
+        data.patients.filter((p) => !p.suspendedAt && (!patientFilter || p.id === patientFilter)).map((p) => p.id),
+        now,
+      ),
+    [data, patientFilter, now],
+  );
+
+  const handleOpen = async (dose: ScheduledDose, action: "confirm" | "skip") => {
+    if (busy) return;
+    setBusy(dose.id);
+    try {
+      const target = { therapyId: dose.therapy.id, scheduledAt: dose.scheduledAt };
+      if (action === "confirm") await confirmDose({ ...target, confirmedBy: user?.id ?? "caregiver" });
+      else await skipDose(target);
+      hapticTap();
+      toast.success(action === "confirm" ? "Dose confermata" : "Dose segnata come saltata", {
+        description: "Gli altri familiari lo vedono subito.",
+      });
+    } catch (err) {
+      logger.error("[dose-da-confermare] azione fallita", err);
+      toast.error("Dose NON registrata", { description: "Controlla la connessione e riprova." });
+    } finally {
+      setBusy(null);
+    }
+  };
 
   const handleConfirm = async (e: MedicationEvent) => {
     if (busy) return;
@@ -92,8 +127,8 @@ function DoseDaConfermarePage() {
 
   return (
     <AppShell
-      title="Dose da confermare"
-      subtitle="Dosi dimenticate o saltate — chiama il paziente e aggiorna lo stato"
+      title="Dosi da confermare"
+      subtitle="Quelle di adesso e quelle dimenticate o saltate"
     >
       <div className="mb-4 flex flex-wrap items-center gap-3">
         {data.patients.length > 1 && (
@@ -111,16 +146,49 @@ function DoseDaConfermarePage() {
           </select>
         )}
         <span className="ml-auto text-xs font-bold uppercase tracking-widest text-muted-foreground">
-          {pending.length} in sospeso
+          {open.length + pending.length} in sospeso
         </span>
       </div>
+
+      {open.length > 0 && (
+        <section className="mb-8" aria-labelledby="dosi-di-adesso">
+          <h2 id="dosi-di-adesso" className="mb-3 text-sm font-bold uppercase tracking-widest text-muted-foreground">
+            Adesso
+          </h2>
+          <ul className="space-y-3">
+            {open.map((dose) => (
+              <li key={dose.id} className="rounded-2xl border border-primary/40 bg-card p-4 shadow-sm sm:p-5">
+                <p className="text-xs font-bold text-primary">
+                  {data.patients.find((p) => p.id === dose.therapy.patientId)?.name} ·{" "}
+                  {formatTime(dose.scheduledAt)}
+                  {dose.status === "snoozed" && ` · ${statusLabel.snoozed}`}
+                </p>
+                <p className="mt-1 text-lg font-black leading-tight">{dose.therapy.name}</p>
+                <p className="text-sm text-muted-foreground">
+                  {dose.therapy.dosage} · {doseUnits(dose.therapy.quantity)}
+                </p>
+                <div className="mt-4 flex gap-2">
+                  <Button className="flex-1 gap-2" loading={busy === dose.id} onClick={() => handleOpen(dose, "confirm")}>
+                    <Check className="size-4" /> Presa
+                  </Button>
+                  <Button variant="outline" disabled={busy !== null} onClick={() => handleOpen(dose, "skip")}>
+                    Salta
+                  </Button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       {pending.length === 0 ? (
         <div className="rounded-3xl border border-dashed border-border/60 bg-card p-12 text-center">
           <Pill className="mx-auto size-10 text-muted-foreground" />
-          <p className="mt-4 text-lg font-black">Tutto sotto controllo</p>
+          <p className="mt-4 text-lg font-black">
+            {open.length > 0 ? "Nient'altro da rivedere" : "Tutto sotto controllo"}
+          </p>
           <p className="mt-1 text-sm text-muted-foreground">
-            Nessuna dose non assunta da rivedere.
+            Nessuna dose dimenticata o saltata da rivedere.
           </p>
         </div>
       ) : (
@@ -163,7 +231,7 @@ function DoseDaConfermarePage() {
                       {therapy?.name ?? "Farmaco"}
                     </p>
                     <p className="text-sm text-muted-foreground">
-                      {therapy?.dosage} · {therapy?.quantity ?? 1} unità
+                      {therapy?.dosage} · {doseUnits(therapy?.quantity ?? 1)}
                     </p>
                     <p className="mt-1 text-xs text-muted-foreground">
                       Prevista{" "}

@@ -10,8 +10,7 @@ import { useFamilyMedAuth } from "@/lib/store";
 import { cn } from "@/lib/utils";
 import { type Role } from "@/lib/mock-data";
 import { FeedbackDialog } from "@/components/FeedbackDialog";
-import { LEGAL_CONTACT } from "@/lib/legal-contact";
-import { logger } from "@/lib/logger";
+import { validatePassword } from "@/lib/password";
 
 export const Route = createFileRoute("/registrati")({
   head: () => ({ meta: [{ title: "Registrati — FamilyMed" }] }),
@@ -42,14 +41,6 @@ function RegisterPage() {
     }
   }, [loadingAuth, user, userProfile, navigate]);
 
-  // Validazione password: min 8 caratteri + almeno 1 numero + almeno 1 lettera
-  function validatePassword(pwd: string): string | null {
-    if (pwd.length < 8) return "La password deve essere di almeno 8 caratteri.";
-    if (!/\d/.test(pwd)) return "La password deve contenere almeno un numero.";
-    if (!/[a-zA-Z]/.test(pwd)) return "La password deve contenere almeno una lettera.";
-    return null;
-  }
-
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!consentTerms || !consentHealth || !ageDeclared) {
@@ -71,43 +62,17 @@ function RegisterPage() {
     }
     setSubmitting(true);
     try {
-      await signUpUser({ email, password, name, role, captchaToken });
+      // La prova dei consensi (art. 7.1 GDPR) viene scritta dal database nella stessa
+      // operazione che crea l'account. Se mancasse, ConsentGate la richiede al primo accesso.
+      await signUpUser({
+        email,
+        password,
+        name,
+        role,
+        captchaToken,
+        consents: ["terms_privacy", "health_data", "age_declaration"],
+      });
       setCaptchaToken(undefined); // token monouso
-
-      // Registra la prova dei consensi (GDPR art. 7.1) — OBBLIGATORIO.
-      // Se fallisce, l'account viene creato ma la registrazione si blocca:
-      // l'utente verrà avvisato e potrà riprovare.
-      const { supabase } = await import("@/lib/supabase");
-      const { data: userData } = await supabase.auth.getUser();
-      const uid = userData.user?.id;
-      if (uid) {
-        const ua = typeof navigator !== "undefined" ? navigator.userAgent : null;
-        const { error: consentError } = await supabase.from("user_consents").insert([
-          { user_id: uid, kind: "terms_privacy", granted: true, user_agent: ua },
-          { user_id: uid, kind: "health_data", granted: true, user_agent: ua },
-          { user_id: uid, kind: "age_declaration", granted: true, user_agent: ua },
-        ]);
-        if (consentError) {
-          // Errore non bloccante solo se la tabella non esiste ancora (setup incompleto).
-          // In tutti gli altri casi trattiamo l'errore come critico e avvisiamo l'utente.
-          if (
-            consentError.code !== "42P01" && // tabella non esiste
-            !consentError.message?.includes("does not exist")
-          ) {
-            logger.error("[GDPR] Consensi non registrati:", consentError);
-            setDialogVariant("error");
-            setDialogTitle("Registrazione incompleta");
-            setDialogDescription(
-              "Il tuo account è stato creato ma non è stato possibile registrare il consenso GDPR. " +
-              `Accedi e verifica la sezione Privacy nelle impostazioni, oppure contattaci a ${LEGAL_CONTACT.privacyEmail}.`,
-            );
-            setDialogOpen(true);
-            return;
-          } else {
-            logger.warn("[GDPR] Tabella user_consents non trovata (esegui MIGRATION_consensi_gdpr.sql).");
-          }
-        }
-      }
 
       setDialogVariant("success");
       setDialogTitle("Registrazione completata");
@@ -133,13 +98,13 @@ function RegisterPage() {
     {
       value: "caregiver",
       label: "Caregiver",
-      hint: "Segui le terapie di un familiare",
+      hint: "Seguo le terapie di un familiare",
       icon: Users,
     },
     {
       value: "paziente",
       label: "Paziente",
-      hint: "Gestisci le tue terapie",
+      hint: "Prendo io le medicine: le inserisco da solo o le gestisce chi mi segue",
       icon: HeartPulse,
     },
   ];

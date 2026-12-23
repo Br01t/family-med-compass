@@ -58,6 +58,10 @@ BEGIN
     INSERT INTO public.caregivers (id, name)
     VALUES (u.id, u.name)
     ON CONFLICT (id) DO NOTHING;
+
+    INSERT INTO public.user_consents (user_id, kind, granted)
+    SELECT u.id, k, true FROM unnest(ARRAY['terms_privacy', 'health_data', 'age_declaration']) k
+    WHERE NOT EXISTS (SELECT 1 FROM public.user_consents c WHERE c.user_id = u.id AND c.kind = k);
   END LOOP;
 END $$;
 

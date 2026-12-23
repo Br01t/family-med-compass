@@ -24,10 +24,13 @@ export function PatientShell({
   title,
   subtitle,
   children,
+  wide = false,
 }: {
   title: string;
   subtitle?: string;
   children: ReactNode;
+  /** Per le pagine con tabelle o più colonne. */
+  wide?: boolean;
 }) {
   const navigate = useNavigate();
   const { data, user, logout } = useFamilyMed();
@@ -64,7 +67,7 @@ export function PatientShell({
         </Button>
       </header>
 
-      <main key={title} className="fm-page mx-auto max-w-xl sm:max-w-2xl px-4 sm:px-5 pt-6">
+      <main key={title} className={cn("fm-page mx-auto px-4 pt-6 sm:px-5", wide ? "max-w-6xl" : "max-w-xl sm:max-w-2xl")}>
         <div className="mb-6">
           <h1 className="font-display text-3xl font-semibold tracking-tight sm:text-4xl">
             {title}

@@ -10,7 +10,7 @@ export function AppFooter() {
   return (
     <footer className="border-t border-border/60 py-4 px-4 w-full shrink-0">
       <p className="text-center text-[10px] sm:text-xs text-muted-foreground leading-tight">
-        © {year} FamilyMed · Uso interno esclusivo. Non distribuire.
+        © {year} FamilyMed · Non sostituisce il parere del medico.
       </p>
     </footer>
   );

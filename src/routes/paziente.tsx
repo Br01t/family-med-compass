@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import {
   Bell,
@@ -15,11 +15,14 @@ import {
   Info,
 } from "lucide-react";
 import { toast } from "sonner";
+import { logger } from "@/lib/logger";
 
 import { Button } from "@/components/ui/button";
+import { PushPrompt } from "@/components/PushCard";
 import { TherapyPhoto } from "@/components/TherapyPhoto";
 import { useFamilyMed } from "@/lib/store";
 import {
+  doseUnits,
   formatDateLong,
   formatTime,
   getDosesForPatientOnDate,
@@ -31,6 +34,9 @@ import {
 import { cn } from "@/lib/utils";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+
+/** Dopo la fine del rimando il server aspetta ancora 10 minuti, poi segna la dose dimenticata. */
+const SNOOZE_GRACE_MS = 10 * 60_000;
 
 export const Route = createFileRoute("/paziente")({
   head: () => ({
@@ -48,8 +54,9 @@ export const Route = createFileRoute("/paziente")({
 
 function PatientPage() {
   const navigate = useNavigate();
-  const { data, user, userProfile, loadingAuth, confirmDose, skipDose, snoozeDose, logout } =
-    useFamilyMed();
+  const {
+    data, user, userProfile, loadingAuth, confirmDose, skipDose, snoozeDose, logout, isPrimaryCaregiverOf,
+  } = useFamilyMed();
 
   const patient =
     (user && data?.patients?.find((p) => p.userId === user.id)) ??
@@ -58,6 +65,7 @@ function PatientPage() {
 
   // Tick ogni 30s per aggiornare gli stati derivati (reminder → due → late)
   const [tick, setTick] = useState(0);
+  const [fixing, setFixing] = useState(false);
   useEffect(() => {
     const id = setInterval(() => setTick((t) => t + 1), 30_000);
     return () => clearInterval(id);
@@ -88,31 +96,8 @@ function PatientPage() {
     return () => clearTimeout(id);
   }, [justConfirmed]);
 
-  // Watchdog: se una dose "rimandata" (snoozed) supera il suo termine
-  // ultimo per confermare (lo stesso calcolo usato per decidere se la card
-  // "Ultimo momento per confermare" è ancora attiva, vedi ActiveDoseCard),
-  // viene segnata automaticamente come saltata (equivalente a
-  // "dimenticata"). Senza questo controllo la card sparisce allo scadere
-  // del countdown ma la dose resta con lo stato "snoozed" (tag
-  // "Rimandata") finché non arriva il prossimo giro del cron server-side
-  // (dose-scheduler).
-  const autoSkippedRef = useRef<Set<string>>(new Set());
-  useEffect(() => {
-    if (!patient) return;
-    const list = getDosesForPatientOnDate(data, patient.id, now, now);
-    for (const d of list) {
-      if (d.status !== "snoozed") continue;
-      const snoozedUntilMs = d.event?.snoozedUntil ? new Date(d.event.snoozedUntil).getTime() : 0;
-      if (!snoozedUntilMs) continue;
-      const hardDeadline = snoozedUntilMs + (d.therapy.timeoutMinutes ?? 10) * 60_000;
-      if (Date.now() < hardDeadline) continue;
-      const key = `${d.therapy.id}@${d.scheduledAt.toISOString()}`;
-      if (autoSkippedRef.current.has(key)) continue;
-      autoSkippedRef.current.add(key);
-      skipDose({ therapyId: d.therapy.id, scheduledAt: d.scheduledAt });
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tick, data, patient, skipDose]);
+  // Nessun salto automatico dal telefono: una dose rimandata e non confermata la segna
+  // "dimenticata" il server (process_dose_schedule), che avvisa anche i familiari.
 
   // Loading / recovery skeleton
   if (loadingAuth || (user && userProfile?.role === "paziente" && !patient)) {
@@ -177,6 +162,7 @@ function PatientPage() {
   const activeTherapies = data.therapies.filter(
     (t) => t.patientId === patient.id && t.active && !t.suspended,
   );
+  const canManage = isPrimaryCaregiverOf(patient.id);
   const firstName = patient.name.split(" ")[0];
 
   const greeting =
@@ -192,7 +178,7 @@ function PatientPage() {
     if (d.status === "taken" || d.status === "skipped" || d.status === "missed") return false;
     if (d.status === "snoozed") {
       const snoozedUntil = d.event?.snoozedUntil ? new Date(d.event.snoozedUntil).getTime() : 0;
-      const hardDeadline = snoozedUntil + (d.therapy.timeoutMinutes ?? 10) * 60_000;
+      const hardDeadline = snoozedUntil + SNOOZE_GRACE_MS;
       return now.getTime() <= hardDeadline;
     }
     const preMin = Math.abs(d.therapy.reminderIntervals?.[0] ?? 10);
@@ -215,6 +201,33 @@ function PatientPage() {
   const pastDosesToday = doses
     .filter((d) => isDoneStatus(d))
     .sort((a, b) => b.scheduledAt.getTime() - a.scheduledAt.getTime());
+
+  /** "Fatto!" si mostra solo se la dose è stata davvero registrata. */
+  const saveDose = async (action: () => Promise<void>): Promise<boolean> => {
+    try {
+      await action();
+      return true;
+    } catch (error) {
+      logger.warn("[paziente] dose non registrata", error);
+      toast.error("Dose NON registrata", {
+        description: "Controlla la connessione e riprova.",
+        duration: 10_000,
+      });
+      return false;
+    }
+  };
+
+  // Dimenticate di confermare nelle ultime 24 ore: si possono ancora sistemare.
+  const yesterday = new Date(now.getTime() - 24 * 60 * 60_000);
+  const forgotten = [
+    ...getDosesForPatientOnDate(data, patient.id, yesterday, now),
+    ...allDoses,
+  ].filter((d) => d.status === "missed" && d.scheduledAt >= yesterday);
+  const fixDose = async (action: () => Promise<void>, done: string, name: string) => {
+    setFixing(true);
+    if (await saveDose(action)) toast.success(done, { description: name });
+    setFixing(false);
+  };
 
   const handleLogout = async () => {
     await logout();
@@ -257,6 +270,8 @@ function PatientPage() {
           </p>
         </section>
 
+        <PushPrompt />
+
         {/* ADESSO — l'unica azione che conta in questo momento */}
         {justConfirmed ? (
           <section className="mt-8">
@@ -276,14 +291,18 @@ function PatientPage() {
             </h2>
             <ActiveDoseCard
               dose={activeDose}
+              informed={informedWho !== null}
               now={now}
-              onConfirm={() => {
+              onConfirm={async () => {
                 const at = new Date();
-                confirmDose({
-                  therapyId: activeDose.therapy.id,
-                  scheduledAt: activeDose.scheduledAt,
-                  confirmedBy: patient.id,
-                });
+                const saved = await saveDose(() =>
+                  confirmDose({
+                    therapyId: activeDose.therapy.id,
+                    scheduledAt: activeDose.scheduledAt,
+                    confirmedBy: patient.id,
+                  }),
+                );
+                if (!saved) return;
                 setJustConfirmed({ therapyName: activeDose.therapy.name, at });
                 // Il feedback principale è la card animata qui sopra; il
                 // toast resta solo come annuncio per chi usa uno screen
@@ -292,20 +311,26 @@ function PatientPage() {
                   description: `Presa alle ${formatTime(at)}`,
                 });
               }}
-              onSnooze={(minutes) => {
-                snoozeDose({
-                  therapyId: activeDose.therapy.id,
-                  scheduledAt: activeDose.scheduledAt,
-                  minutes,
-                });
+              onSnooze={async (minutes) => {
+                const saved = await saveDose(() =>
+                  snoozeDose({
+                    therapyId: activeDose.therapy.id,
+                    scheduledAt: activeDose.scheduledAt,
+                    minutes,
+                  }),
+                );
+                if (!saved) return;
                 const label = minutes >= 60 ? "1 ora" : `${minutes} min`;
                 toast(`Ti ricorderemo tra ${label}`, { description: activeDose.therapy.name });
               }}
-              onSkip={() => {
-                skipDose({
-                  therapyId: activeDose.therapy.id,
-                  scheduledAt: activeDose.scheduledAt,
-                });
+              onSkip={async () => {
+                const saved = await saveDose(() =>
+                  skipDose({
+                    therapyId: activeDose.therapy.id,
+                    scheduledAt: activeDose.scheduledAt,
+                  }),
+                );
+                if (!saved) return;
                 toast(`Dose saltata`, { description: activeDose.therapy.name });
               }}
             />
@@ -321,6 +346,62 @@ function PatientPage() {
             </p>
           </section>
         ) : null}
+
+        {forgotten.length > 0 && (
+          <section className="mt-10 fm-reveal">
+            <h2 className="text-sm font-bold uppercase tracking-widest text-muted-foreground">
+              Non confermate
+            </h2>
+            <ul className="mt-3 space-y-3">
+              {forgotten.map((d) => (
+                <li key={d.id} className="rounded-2xl border border-accent/40 bg-card p-4 shadow-card">
+                  <p className="text-lg font-black">{d.therapy.name}</p>
+                  <p className="text-sm text-muted-foreground">
+                    {d.scheduledAt.toDateString() === now.toDateString() ? "Oggi" : "Ieri"} alle{" "}
+                    {formatTime(d.scheduledAt)}. L'avevi presa?
+                  </p>
+                  <div className="mt-3 grid grid-cols-2 gap-2">
+                    <Button
+                      className="h-12"
+                      disabled={fixing}
+                      onClick={() =>
+                        fixDose(
+                          () =>
+                            confirmDose({
+                              therapyId: d.therapy.id,
+                              scheduledAt: d.scheduledAt,
+                              confirmedBy: patient.id,
+                            }),
+                          "Segnata come presa",
+                          d.therapy.name,
+                        )
+                      }
+                    >
+                      Sì, presa
+                    </Button>
+                    <Button
+                      variant="outline"
+                      className="h-12"
+                      disabled={fixing}
+                      onClick={() =>
+                        fixDose(
+                          () => skipDose({ therapyId: d.therapy.id, scheduledAt: d.scheduledAt }),
+                          "Segnata come non presa",
+                          d.therapy.name,
+                        )
+                      }
+                    >
+                      No
+                    </Button>
+                  </div>
+                </li>
+              ))}
+            </ul>
+            <p className="mt-2 text-xs text-muted-foreground">
+              Non prendere una dose doppia per recuperare: in caso di dubbio chiedi al medico o al farmacista.
+            </p>
+          </section>
+        )}
 
         {/* DOPO — solo ora e nome, e basta */}
         {upcomingDoses.length > 0 && (
@@ -342,7 +423,7 @@ function PatientPage() {
           </section>
         )}
 
-        {activeTherapies.length === 0 && <EmptyTherapies name={firstName} />}
+        {activeTherapies.length === 0 && <EmptyTherapies name={firstName} canManage={canManage} />}
 
         {activeTherapies.length > 0 && doses.length === 0 && (
           <div className="mt-8 rounded-3xl border border-border/60 bg-surface-muted p-8 text-center">
@@ -355,6 +436,17 @@ function PatientPage() {
             </p>
           </div>
         )}
+
+        <Link
+          to="/diario"
+          className="mt-8 flex items-center justify-between gap-3 rounded-2xl border border-border/60 bg-card p-4 font-semibold shadow-card transition hover:border-primary/60"
+        >
+          <span>
+            Come ti senti oggi?
+            <span className="block text-sm font-normal text-muted-foreground">Scrivilo nel diario</span>
+          </span>
+          <ChevronRight className="size-5 shrink-0 text-muted-foreground" />
+        </Link>
 
         {/* Tutto il resto: secondario, nascosto finché non lo chiedi tu */}
         {activeTherapies.length > 0 && (
@@ -443,7 +535,7 @@ function PatientPage() {
                             )}
                           >
                             <Package className="size-3" />
-                            {t.pillsRemaining} pillole rimanenti
+                            {doseUnits(t.pillsRemaining)} rimaste
                             {low && " · scorta bassa"}
                           </p>
                         </div>
@@ -471,13 +563,25 @@ function ActiveDoseCard({
   onConfirm,
   onSnooze,
   onSkip,
+  informed,
 }: {
   dose: ScheduledDose;
   now: Date;
-  onConfirm: () => void;
-  onSnooze: (minutes: number) => void;
-  onSkip: () => void;
+  onConfirm: () => Promise<void>;
+  onSnooze: (minutes: number) => Promise<void>;
+  onSkip: () => Promise<void>;
+  /** C'è qualcuno nel gruppo che riceve gli avvisi. */
+  informed: boolean;
 }) {
+  const [busy, setBusy] = useState(false);
+  const run = async (action: () => Promise<void>) => {
+    setBusy(true);
+    try {
+      await action();
+    } finally {
+      setBusy(false);
+    }
+  };
   const [secondTick, setSecondTick] = useState(0);
   const [snoozePickerOpen, setSnoozePickerOpen] = useState(false);
   useEffect(() => {
@@ -503,10 +607,9 @@ function ActiveDoseCard({
     Math.ceil((dose.scheduledAt.getTime() - now.getTime()) / 60000),
   );
 
-  // Countdown "ultimo momento utile" per dose rimandata.
-  const timeoutMin = dose.therapy.timeoutMinutes ?? 10;
+  // Ultimo momento utile per una dose rimandata: fine del rimando + 10 minuti (come il server).
   const snoozedUntilMs = dose.event?.snoozedUntil ? new Date(dose.event.snoozedUntil).getTime() : 0;
-  const hardDeadlineMs = dose.scheduledAt.getTime() + timeoutMin * 60_000;
+  const hardDeadlineMs = snoozedUntilMs + SNOOZE_GRACE_MS;
 
   const msToHardDeadline = Math.max(0, hardDeadlineMs - Date.now());
 
@@ -571,8 +674,8 @@ function ActiveDoseCard({
             {String(hardMM).padStart(2, "0")}:{String(hardSS).padStart(2, "0")}
           </p>
           <p className="mt-1 text-xs text-muted-foreground">
-            Se non confermi entro questo tempo, la dose sarà segnata come dimenticata e verrai
-            contattato da un familiare.
+            Se non confermi entro questo tempo, la dose sarà segnata come dimenticata
+            {informed ? " e chi ti segue verrà avvisato" : ""}.
           </p>
         </div>
       )}
@@ -593,8 +696,7 @@ function ActiveDoseCard({
             {dose.therapy.name}
           </h3>
           <p className="text-base text-muted-foreground">
-            {dose.therapy.dosage} · {dose.therapy.quantity} compressa
-            {dose.therapy.quantity > 1 ? "e" : ""}
+            {dose.therapy.dosage} · {doseUnits(dose.therapy.quantity)}
           </p>
           {dose.therapy.notes && (
             <p className="mt-1 text-sm italic text-muted-foreground">{dose.therapy.notes}</p>
@@ -613,30 +715,30 @@ function ActiveDoseCard({
       )}
 
       <button
-        onClick={onConfirm}
-        disabled={!canAct}
+        onClick={() => run(onConfirm)}
+        disabled={!canAct || busy}
         aria-disabled={!canAct}
         className="mt-6 h-16 sm:h-20 w-full rounded-2xl bg-primary text-lg sm:text-xl font-black text-primary-foreground shadow-lift transition active:scale-[0.98] disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground disabled:shadow-none disabled:active:scale-100"
       >
-        Ho preso la medicina
+        {busy ? "Registro…" : "Ho preso la medicina"}
       </button>
 
       <div className="mt-3 grid grid-cols-2 gap-2">
         <button
           onClick={() => setSnoozePickerOpen((v) => !v)}
-          disabled={!canAct}
-          aria-disabled={!canAct}
+          disabled={!canAct || isSnoozed}
+          aria-disabled={!canAct || isSnoozed}
           aria-expanded={snoozePickerOpen}
           className={cn(
             "flex items-center justify-center gap-2 rounded-xl border border-border bg-surface py-3 text-sm font-semibold text-foreground hover:bg-secondary disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-surface",
             snoozePickerOpen && "border-primary/50 bg-secondary",
           )}
         >
-          <Clock className="size-4" /> Ricordamelo più tardi
+          <Clock className="size-4" /> {isSnoozed ? "Già rimandata" : "Ricordamelo più tardi"}
         </button>
         <button
-          onClick={onSkip}
-          disabled={!canAct}
+          onClick={() => run(onSkip)}
+          disabled={!canAct || busy}
           aria-disabled={!canAct}
           className="flex items-center justify-center gap-2 rounded-xl py-3 text-sm font-semibold text-muted-foreground hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50"
         >
@@ -659,7 +761,7 @@ function ActiveDoseCard({
                 key={opt.minutes}
                 onClick={() => {
                   setSnoozePickerOpen(false);
-                  onSnooze(opt.minutes);
+                  void run(() => onSnooze(opt.minutes));
                 }}
                 className="rounded-xl border border-border bg-card py-2.5 text-sm font-bold text-foreground transition hover:border-primary hover:text-primary active:scale-95"
               >
@@ -766,33 +868,33 @@ function TimelineItem({
           {dose.therapy.name}
         </p>
         <p className="truncate text-xs text-muted-foreground">
-          {dose.therapy.dosage} · {dose.therapy.quantity} compressa
-          {dose.therapy.quantity > 1 ? "e" : ""}
+          {dose.therapy.dosage} · {doseUnits(dose.therapy.quantity)}
         </p>
       </div>
     </li>
   );
 }
 
-function EmptyTherapies({ name }: { name: string }) {
+function EmptyTherapies({ name, canManage }: { name: string; canManage: boolean }) {
   return (
     <div className="mt-4 rounded-3xl border border-dashed border-border bg-surface-muted p-8 text-center">
       <div className="mx-auto grid size-16 place-items-center rounded-full bg-primary-soft text-primary">
         <Pill className="size-8" />
       </div>
-      <p className="mt-4 text-xl font-black">Nessuna terapia assegnata</p>
+      <p className="mt-4 text-xl font-black">Nessuna terapia attiva</p>
       <p className="mt-2 text-sm text-muted-foreground">
-        Ciao {name}! Quando un caregiver ti assegnerà una cura, la troverai qui con orari,
-        promemoria e istruzioni.
+        {canManage
+          ? `Ciao ${name}! Aggiungi le medicine che prendi: ti avviseremo all'ora giusta. Se preferisci che se ne occupi un familiare, invitalo.`
+          : `Ciao ${name}! Quando chi ti segue aggiungerà una cura, la troverai qui con orari, promemoria e istruzioni.`}
       </p>
       <div className="mt-6 flex items-center justify-center gap-3">
-        <Button variant="outline" size="sm" asChild>
-          <Link to="/notifiche">
-            <Bell className="mr-2 size-4" /> Notifiche
-          </Link>
-        </Button>
-        <Button variant="ghost" size="sm" asChild>
-          <Link to="/impostazioni">Impostazioni</Link>
+        {canManage && (
+          <Button asChild>
+            <Link to="/le-mie-terapie">Aggiungi una medicina</Link>
+          </Button>
+        )}
+        <Button variant="outline" asChild>
+          <Link to="/impostazioni">{canManage ? "Invita un familiare" : "Impostazioni"}</Link>
         </Button>
       </div>
     </div>

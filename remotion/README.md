@@ -2,7 +2,7 @@
 
 Sottoprogetto separato (Bun, non Vite) che genera via codice i video tutorial
 mostrati nella guida/FAQ dell'app principale — non un residuo di scaffolding,
-è collegato: i file mp4/jpg prodotti qui finiscono in `src/assets/faq/` e
+è collegato: i file mp4/webp prodotti qui finiscono in `src/assets/faq/` e
 sono importati direttamente da `src/data/faq-videos.ts`.
 
 **Non cancellare questa cartella.** Se mai sparisse, gli import in
@@ -49,3 +49,5 @@ remotion/
   scripts/
     render-faq-assets.mjs   Script principale: rigenera tutti i video FAQ + demo
 ```
+
+Dopo aver cambiato `src/faq/data.ts` aggiorna anche le trascrizioni in `src/data/faq-videos.ts`: devono dire le stesse cose.

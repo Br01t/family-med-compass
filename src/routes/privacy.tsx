@@ -31,29 +31,19 @@ function PrivacyPage() {
         <article className="prose max-w-none rounded-3xl border border-stone-200/80 bg-white/85 p-6 sm:p-12 shadow-sm backdrop-blur-sm">
           <h1 className="font-display text-3xl sm:text-4xl font-bold text-stone-900 italic">Informativa sulla Privacy</h1>
           <p className="text-xs sm:text-sm text-stone-500 font-normal">
-            Ultimo aggiornamento: 31 agosto 2026 — Ai sensi degli artt. 13-14 del Regolamento
+            Ultimo aggiornamento: 23 dicembre 2026 — Ai sensi degli artt. 13-14 del Regolamento
             UE 2016/679 (GDPR) e del D.lgs. 196/2003.
           </p>
 
           <h2>1. Titolare del trattamento</h2>
           <p>
-            Il Titolare del trattamento è <strong>[NOME COGNOME / RAGIONE SOCIALE]</strong>,
-            {" "}<strong>[Ditta individuale / Libero professionista]</strong> con Partita IVA{" "}
-            <strong>[P.IVA]</strong>, con sede in <strong>[CITTÀ, PROVINCIA]</strong>.
+            Il Titolare del trattamento è <strong>{LEGAL_CONTACT.sellerName}</strong>,{" "}
+            {LEGAL_CONTACT.legalForm}, P.IVA {LEGAL_CONTACT.vatNumber}, con sede in {LEGAL_CONTACT.address}.
           </p>
           <p>
-            Per esercitare i diritti previsti dal GDPR o per qualsiasi domanda sul trattamento dei
-            dati è possibile scrivere a <strong>{LEGAL_CONTACT.privacyEmail}</strong>
-            {" "}o, per comunicazioni con valore legale, a <strong>[PEC — vedi nota sotto]</strong>.
-          </p>
-          <p className="text-xs text-muted-foreground">
-            <em>
-              Nota per chi compila: sostituire i placeholder con i dati reali prima della
-              pubblicazione. Se non si dispone ancora di una PEC, verificarne l'obbligo attuale per
-              i titolari di Partita IVA (l'iscrizione è ormai richiesta per la generalità delle
-              attività con P.IVA, incluse le ditte individuali) — il commercialista/Fiscozen può
-              indicare la procedura più rapida per attivarne una a basso costo.
-            </em>
+            Per esercitare i diritti previsti dal GDPR o per qualsiasi domanda sul trattamento dei dati
+            è possibile scrivere a <strong>{LEGAL_CONTACT.privacyEmail}</strong> o alla PEC{" "}
+            <strong>{LEGAL_CONTACT.pec}</strong>.
           </p>
 
           <h2>2. Categorie di dati trattati</h2>
@@ -65,11 +55,23 @@ function PrivacyPage() {
             <li>
               <strong>Dati relativi alla salute (categoria particolare — art. 9 GDPR):</strong>
               nome dei farmaci, posologia, orari di assunzione, quantità in scorta, storico delle
-              assunzioni (confermate, saltate, dimenticate), eventuali note del caregiver.
+              assunzioni (confermate, saltate, dimenticate), foto dei farmaci, scheda clinica (diagnosi,
+              allergie, gruppo sanguigno, contatti di emergenza), parametri vitali, diario del benessere
+              e sintomi, eventuali note del caregiver.
             </li>
             <li>
               <strong>Dati tecnici:</strong> log di autenticazione, token di sessione, informazioni
               di diagnostica dell'applicazione.
+            </li>
+            <li>
+              <strong>Dati di acquisto (solo piani a pagamento):</strong> piano, date, stato
+              dell'abbonamento, codice cliente Stripe, prova dell'accettazione delle condizioni ed
+              eventuale recesso. I dati della carta sono raccolti da Stripe: FamilyMed non li vede e non
+              li conserva.
+            </li>
+            <li>
+              <strong>Dati per le notifiche ad app chiusa (solo se le attivi):</strong> indirizzo tecnico
+              e chiavi di cifratura del browser o telefono.
             </li>
           </ul>
 
@@ -81,7 +83,18 @@ function PrivacyPage() {
               esplicito</strong> per i dati sanitari).
             </li>
             <li>
-              Adempimenti legali e di sicurezza — art. 6.1.c GDPR.
+              Vendita e gestione degli abbonamenti, conferme e avvisi di rinnovo — art. 6.1.b e 6.1.c
+              GDPR.
+            </li>
+            <li>
+              Notifiche ad app chiusa — art. 6.1.a e 9.2.a GDPR (consenso, dato dalle Impostazioni e
+              revocabile nello stesso punto).
+            </li>
+            <li>
+              Prevenzione di frodi e abusi nei pagamenti — legittimo interesse (art. 6.1.f GDPR).
+            </li>
+            <li>
+              Adempimenti legali, fiscali e di sicurezza — art. 6.1.c GDPR.
             </li>
             <li>
               Statistiche interne aggregate e non identificative — legittimo interesse
@@ -143,8 +156,27 @@ function PrivacyPage() {
               storage — Responsabile del trattamento ex art. 28 GDPR, coperto da SCC.
             </li>
             <li>
-              <strong>Cloudflare (Cloudflare Inc., USA):</strong> CDN e hosting dell'applicazione —
-              coperto da SCC.
+              <strong>Cloudflare (Cloudflare Inc., USA):</strong> CDN, hosting dell'applicazione
+              e copie di sicurezza cifrate conservate nell'UE — coperto da SCC.
+            </li>
+            <li>
+              <strong>Cloudflare Turnstile:</strong> verifica anti-bot nelle pagine di accesso e
+              registrazione; tratta indirizzo IP e dati tecnici del browser.
+            </li>
+            <li>
+              <strong>Stripe (Stripe Payments Europe Ltd., Irlanda):</strong> pagamenti. Riceve email,
+              dati della carta e dell'acquisto; per antifrode e obblighi di legge agisce come titolare
+              autonomo. <strong>Non riceve alcun dato sanitario.</strong>
+            </li>
+            <li>
+              <strong>Resend (Resend, Inc., USA):</strong> invio delle email di servizio — tratta
+              indirizzo email e testo del messaggio, senza dati sanitari; coperto da SCC.
+            </li>
+            <li>
+              <strong>Servizi di notifica del tuo browser (Google, Apple, Mozilla o Microsoft)</strong>,
+              solo se attivi gli avvisi ad app chiusa: consegnano il messaggio, che viaggia cifrato e
+              può essere letto solo dal tuo dispositivo. Il testo è generico, salvo che tu scelga di
+              mostrare il nome del farmaco.
             </li>
             <li>Familiari autorizzati dal paziente tramite codice invito.</li>
           </ul>
@@ -157,14 +189,20 @@ function PrivacyPage() {
 
           <h2>8. Periodo di conservazione dei dati</h2>
           <p>
-            Al fine di ridurre al minimo il trattamento e garantire la massima protezione del Free Tier, i dati vengono conservati secondo i seguenti tempi di retention automatica:
+            I dati vengono conservati per il tempo necessario al servizio e poi eliminati automaticamente:
           </p>
           <ul>
             <li><strong>Dati account e profilo:</strong> conservati fino alla cancellazione dell'account da parte dell'utente.</li>
             <li><strong>Terapie e posologia attiva:</strong> conservate fino all'eliminazione manuale della terapia o dell'account.</li>
-            <li><strong>Notifiche e alert:</strong> eliminate automaticamente dal database dopo <strong>30 giorni</strong>.</li>
+            <li><strong>Notifiche e alert:</strong> eliminate automaticamente dal database dopo <strong>14 giorni</strong>.</li>
             <li><strong>Log delle azioni familiari (Audit Log):</strong> eliminati automaticamente dopo <strong>90 giorni</strong>.</li>
-            <li><strong>Storico assunzioni/eventi dosi passate:</strong> eliminati automaticamente dal database dopo <strong>180 giorni</strong> (i report PDF scaricati rimangono in possesso del paziente/caregiver).</li>
+            <li><strong>Storico assunzioni/eventi dosi passate:</strong> eliminati automaticamente dopo <strong>35 giorni</strong> con il piano Free e dopo <strong>180 giorni</strong> con i piani Pro e Max (i report PDF scaricati rimangono in possesso del paziente/caregiver). La percentuale mensile di aderenza resta fino alla cancellazione del paziente.</li>
+            <li><strong>Parametri vitali:</strong> dettaglio completo per <strong>90 giorni</strong>, poi una misurazione al giorno fino a <strong>24 mesi</strong> (60 mesi con il piano Max).</li>
+            <li><strong>Diario del benessere e movimenti di scorta:</strong> <strong>24 mesi</strong>.</li>
+            <li><strong>Dispositivi per le notifiche:</strong> fino alla disattivazione, all'uscita dall'account o quando il dispositivo non risponde più. I messaggi in attesa sono eliminati appena inviati.</li>
+            <li><strong>Dati di acquisto:</strong> stato dell'abbonamento fino alla cancellazione dell'account; documenti contabili <strong>10 anni</strong> (art. 2220 c.c.); ricevute di recesso anche dopo la cancellazione dell'account, per <strong>10 anni</strong>, per dimostrare l'adempimento.</li>
+            <li><strong>Copie di sicurezza cifrate:</strong> <strong>30 giorni</strong>, poi eliminate. I dati cancellati dall'app spariscono dalle copie entro quel termine.</li>
+            <li><strong>Dati sospesi dopo il passaggio a un piano inferiore:</strong> <strong>30 giorni</strong>, poi eliminati.</li>
           </ul>
 
           <h2>9. Diritti dell'interessato</h2>
@@ -177,7 +215,7 @@ function PrivacyPage() {
 
           <h2>10. Minori</h2>
           <p>
-            Il servizio non è destinato a minori di 16 anni. Per pazienti minori l'account deve
+            L'account può essere creato solo da persone maggiorenni. Per pazienti minori l'account deve
             essere gestito da un genitore o tutore legale.
           </p>
 

@@ -207,7 +207,7 @@ describe("Scheduler dosi — promemoria e notifiche", () => {
       const n = await c.query(
         `SELECT kind, severity, target_user_id FROM public.notifications
           WHERE event_id LIKE $1 ORDER BY kind`, [`%_${stamp}`]);
-      expect(n.rows.map((r) => r.kind)).toEqual(["dose_reminder_exact", "dose_reminder_post", "dose_reminder_pre"]);
+      expect(n.rows.map((r) => r.kind)).toEqual(["due", "reminder_post", "reminder_pre"]);
       expect(n.rows.every((r) => r.target_user_id === ownerId)).toBe(true);
     });
   }, 30000);

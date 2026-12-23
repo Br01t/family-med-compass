@@ -1,3 +1,4 @@
+import { doseUnits, formatUnits } from "./therapy";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 import type { FamilyMedData, Patient } from "./mock-data";
@@ -5,6 +6,7 @@ import {
   doseDelayMinutes,
   formatTime,
   getDosesForPatientOnDate,
+  isSettled,
   recurrenceLabel,
   statusLabel,
   wasTakenLate,
@@ -87,11 +89,11 @@ export function downloadTherapyReportPdf(
       ],
       body: therapies.map((t) => [
         t.name,
-        `${t.dosage} · ${t.quantity} u.`,
+        `${t.dosage} · ${formatUnits(t.quantity)} u.`,
         t.times.join(", "),
         recurrenceLabel(t.recurrence),
         t.category,
-        `${t.pillsRemaining} compresse`,
+        `${doseUnits(t.pillsRemaining)}`,
         t.suspended ? "Sospesa" : "Attiva",
       ]),
       styles: { fontSize: 9, cellPadding: 5 },
@@ -156,6 +158,22 @@ export function downloadTherapyReportPdf(
   doc.save(filename);
 }
 
+/** Un solo PDF con lo storico di più pazienti, uno di seguito all'altro (piano Max). */
+export function downloadGroupHistoryReportPdf(
+  data: FamilyMedData,
+  patients: Patient[],
+  days: 7 | 30 | 90,
+  now: Date = new Date(),
+) {
+  const doc = new jsPDF({ unit: "pt", format: "a4" });
+  patients.forEach((patient, i) => {
+    if (i > 0) doc.addPage();
+    renderHistory(doc, data, patient, days, now);
+  });
+  addHistoryFooter(doc, `Storico ${days}gg · ${patients.length} pazienti`);
+  doc.save(`storico_gruppo_${days}gg_${now.toISOString().slice(0, 10)}.pdf`);
+}
+
 /**
  * Genera il PDF dello storico assunzioni del paziente sugli ultimi
  * `days` giorni (7, 30 o 90). Include KPI di aderenza, breakdown per
@@ -167,10 +185,39 @@ export function downloadHistoryReportPdf(
   patient: Patient,
   days: 7 | 30 | 90,
   now: Date = new Date(),
-  statusFilter?: Set<"taken" | "late" | "missed" | "skipped">,
+  statusFilter?: StatusFilter,
 ) {
   const doc = new jsPDF({ unit: "pt", format: "a4" });
+  renderHistory(doc, data, patient, days, now, statusFilter);
+  addHistoryFooter(doc, `Storico ${days}gg · ${patient.name}`);
+  doc.save(
+    `storico_${patient.name.replace(/\s+/g, "_")}_${days}gg_${now.toISOString().slice(0, 10)}.pdf`,
+  );
+}
+
+type StatusFilter = Set<"taken" | "late" | "missed" | "skipped">;
+
+function addHistoryFooter(doc: jsPDF, label: string) {
+  const pageCount = doc.getNumberOfPages();
+  for (let i = 1; i <= pageCount; i++) {
+    doc.setPage(i);
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(8);
+    doc.setTextColor(150);
+    doc.text(`FamilyMed · ${label} · pag. ${i}/${pageCount}`, MARGIN_X, 812);
+  }
+}
+
+function renderHistory(
+  doc: jsPDF,
+  data: FamilyMedData,
+  patient: Patient,
+  days: 7 | 30 | 90,
+  now: Date,
+  statusFilter?: StatusFilter,
+) {
   let cursorY = 50;
+  doc.setTextColor(0);
 
   const matchesStatus = (dose: ScheduledDose): boolean => {
     if (!statusFilter || statusFilter.size === 0) return true;
@@ -199,7 +246,7 @@ export function downloadHistoryReportPdf(
     const d = new Date(now);
     d.setDate(d.getDate() - i);
     const doses = getDosesForPatientOnDate(data, patient.id, d, now)
-      .filter((dose) => dose.scheduledAt <= now)
+      .filter((dose) => isSettled(dose, now))
       .filter(matchesStatus);
     daysList.push({ date: d, doses });
 
@@ -278,7 +325,7 @@ export function downloadHistoryReportPdf(
     margin: { left: MARGIN_X, right: MARGIN_X },
     head: [["Aderenza", "Programmate", "Confermate", "In ritardo", "Saltate", "Dimenticate", "Ritardo medio"]],
     body: [[
-      `${adherence}%`,
+      scheduled === 0 ? "—" : `${adherence}%`,
       String(scheduled),
       String(taken),
       String(late),
@@ -378,23 +425,4 @@ export function downloadHistoryReportPdf(
       }
     },
   });
-
-  // --- Footer -------------------------------------------------------
-  const pageCount = doc.getNumberOfPages();
-  for (let i = 1; i <= pageCount; i++) {
-    doc.setPage(i);
-    doc.setFont("helvetica", "normal");
-    doc.setFontSize(8);
-    doc.setTextColor(150);
-    doc.text(
-      `FamilyMed · Storico ${days}gg · ${patient.name} · pag. ${i}/${pageCount}`,
-      MARGIN_X,
-      812,
-    );
-  }
-
-  const filename = `storico_${patient.name.replace(/\s+/g, "_")}_${days}gg_${now
-    .toISOString()
-    .slice(0, 10)}.pdf`;
-  doc.save(filename);
 }

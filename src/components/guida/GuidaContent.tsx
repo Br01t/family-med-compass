@@ -153,12 +153,12 @@ export function GuidaContent() {
           <FeatureCard
             icon={Bell}
             title="Notifiche e alert"
-            description='Ricevi notifiche quando una dose viene saltata o è in ritardo. La sezione "Notifiche" raccoglie tutto lo storico. Un Alert viene sollevato quando una dose viene saltata (nella pagina "Dose da confermare" il Caregiver deve segnare la cose come saltata o confermata dopo una contatto diretto col Paziente)'
+            description='Ricevi una notifica quando una dose viene confermata, rimandata, saltata o dimenticata. Le dosi di adesso e quelle da rivedere sono in "Dosi da confermare". Dalla scheda del paziente puoi attivare "Avvisami all’ora di ogni dose": è indispensabile se il paziente non ha un proprio account.'
           />
           <FeatureCard
             icon={Package}
             title="Gestione scorte"
-            description="Monitora quante compresse rimangono per ogni terapia. Ricevi allerta automatica quando le scorte scendono sotto la soglia."
+            description="Monitora quante compresse rimangono per ogni terapia. Ricevi un avviso quando le scorte scendono sotto la soglia."
           />
         </div>
 
@@ -238,8 +238,8 @@ export function GuidaContent() {
             <p className="text-sm text-muted-foreground leading-relaxed">
               La pagina <strong className="text-foreground">Eccezioni & Imprevisti</strong> è il punto di
               riferimento per tutto ciò che esce dalla routine normale di una terapia: dosi perse, dosaggi
-              cambiati dal medico, ricoveri, farmaci sostitutivi. È accessibile solo al caregiver primario del
-              paziente.
+              cambiati dal medico, ricoveri, farmaci sostitutivi. Solo il caregiver principale può
+              modificare le scorte.
             </p>
           </div>
           <Divider />
@@ -287,8 +287,8 @@ export function GuidaContent() {
 
           <GuideRow
             icon={Pill}
-            title="Visualizzare le terapie assegnate"
-            description="Il paziente può consultare tutte le cure assegnate, con dettagli su farmaco, dosaggio, orari, istruzioni e informazioni aggiuntive."
+            title="Inserire le terapie da solo"
+            description="Se nessun caregiver principale ti segue, da Terapie aggiungi, modifichi, sospendi o interrompi le tue cure e aggiorni le scorte. Quando affidi la gestione a qualcuno continui a vedere tutto e a confermare le dosi. Da Account → Chi mi segue puoi riprendere la gestione o togliere l'accesso quando vuoi."
           />
 
           <Divider />
@@ -362,13 +362,13 @@ export function GuidaContent() {
           <StepCard
             number={2}
             title="Generazione del codice invito"
-            description='Il paziente (dalle Impostazioni) genera un codice invito valido 24 ore e utilizzabile una sola volta, da condividere privatamente con un familiare specifico.'
+            description='Il paziente (da Account → Chi mi segue) o il caregiver principale (dal Gruppo di cura) genera un codice invito valido 24 ore e utilizzabile una sola volta, da condividere privatamente con un familiare specifico.'
             icon={KeyRound}
           />
           <StepCard
             number={3}
             title="Collegamento alla famiglia"
-            description='Il familiare inserisce il codice in "Pazienti". Da quel momento diventa caregiver secondario solo per quel paziente, senza accesso ad altri nuclei familiari sulla piattaforma.'
+            description='Il familiare inserisce il codice in "Pazienti". Da quel momento segue solo quel paziente (come secondario, o come principale se il paziente gli ha affidato la gestione), senza accesso ad altri nuclei familiari sulla piattaforma.'
             icon={Users}
           />
         </div>

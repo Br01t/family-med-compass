@@ -129,7 +129,7 @@ const PLANS = [
     price: "4,99€",
     period: "al mese",
     tagline: "Per la famiglia che vuole vedere tutto, sempre.",
-    cta: "Prova Pro",
+    cta: "Scegli Pro",
     highlight: true,
     features: [
       "Fino a 2 persone seguite",
@@ -286,7 +286,7 @@ function LandingPage() {
 
           <p className="mt-5 text-sm font-medium text-stone-600 flex items-center justify-center gap-1.5">
             <ShieldCheck className="size-4 text-emerald-700 shrink-0" />
-            <span>Nessuna carta richiesta · Dati sanitari cifrati e conformi GDPR</span>
+            <span>Nessuna carta richiesta · Dati sanitari cifrati</span>
           </p>
 
           {/* MOCKUP REALE: telefono con l'interfaccia dell'app */}
@@ -435,9 +435,9 @@ function LandingPage() {
           <div className="mx-auto mt-10 flex max-w-3xl flex-wrap items-center justify-center gap-x-8 gap-y-3">
             {[
               { icon: ShieldCheck, label: "Conforme GDPR" },
-              { icon: Lock, label: "Dati cifrati end-to-end" },
+              { icon: Lock, label: "Dati cifrati in transito e a riposo" },
               { icon: Server, label: "Server in Unione Europea" },
-              { icon: HeartHandshake, label: "Progettato con caregiver e farmacisti" },
+              { icon: HeartHandshake, label: "Pensato per chi assiste un familiare" },
             ].map((t) => (
               <span key={t.label} className="inline-flex items-center gap-2 text-sm font-semibold text-stone-600">
                 <t.icon className="size-4 text-emerald-700 shrink-0" />

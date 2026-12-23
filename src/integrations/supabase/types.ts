@@ -132,6 +132,7 @@ export type Database = {
       }
       family_invites: {
         Row: {
+          as_primary: boolean
           code: string
           created_at: string
           created_by: string
@@ -144,6 +145,7 @@ export type Database = {
           uses: number
         }
         Insert: {
+          as_primary?: boolean
           code: string
           created_at?: string
           created_by: string
@@ -156,6 +158,7 @@ export type Database = {
           uses?: number
         }
         Update: {
+          as_primary?: boolean
           code?: string
           created_at?: string
           created_by?: string
@@ -479,8 +482,9 @@ export type Database = {
     }
     Functions: {
       create_family_invite: {
-        Args: { _max_uses?: number; _patient_id: string; _ttl_minutes?: number }
+        Args: { _as_primary?: boolean; _max_uses?: number; _patient_id: string; _ttl_minutes?: number }
         Returns: {
+          as_primary: boolean
           code: string
           created_at: string
           created_by: string

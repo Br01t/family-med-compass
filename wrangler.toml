@@ -11,10 +11,16 @@ binding = "ASSETS"
 
 # Variabili d'ambiente non sensibili.
 # I secret (chiavi Supabase) impostali con:
-#   wrangler secret put VITE_SUPABASE_URL
-#   wrangler secret put VITE_SUPABASE_PUBLISHABLE_KEY
+#   wrangler secret put NOME
+# Elenco completo in .env.example; pagamenti in STRIPE_SETUP.md, notifiche in PUSH_SETUP.md
 [vars]
 NODE_ENV = "production"
+
+# Limite di richieste agli endpoint /api (incluso nel piano gratuito)
+[[ratelimits]]
+name = "API_LIMIT"
+namespace_id = "1001"
+simple = { limit = 30, period = 60 }
 
 [observability]
 enabled = true

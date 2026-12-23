@@ -4,6 +4,10 @@ project_id = "qdwadqkpobtxivlypbio"
 # applicherebbe questi indirizzi al progetto online. Online si configurano dalla dashboard
 # (Authentication -> URL Configuration), vedi EMAIL_SETUP.md.
 [auth]
+# Stessa regola dell'app (src/lib/password.ts). Va impostata anche online:
+# Authentication -> Sign In / Providers -> Email.
+minimum_password_length = 8
+password_requirements = "letters_digits"
 # Il link di reset password rimanda a `${window.location.origin}/reset-password`:
 # in sviluppo l'app gira su localhost:5173, che deve essere un indirizzo consentito.
 site_url = "http://localhost:5173"

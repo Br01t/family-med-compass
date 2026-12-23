@@ -3,11 +3,12 @@ import { CalendarPlus, FileDown, Pill, Plus, Power, PowerOff } from "lucide-reac
 import { toast } from "sonner";
 import { AppShell } from "@/components/AppShell";
 import { AddTherapyDialog } from "@/components/AddTherapyDialog";
+import { saveWithToast, TherapyActions } from "@/components/TherapyActions";
 import { TherapyPhoto } from "@/components/TherapyPhoto";
 import { SecondaryCaregiverNotice } from "@/components/SecondaryCaregiverNotice";
 import { Button } from "@/components/ui/button";
 import { useFamilyMed } from "@/lib/store";
-import { recurrenceLabel } from "@/lib/therapy";
+import { doseUnits, recurrenceLabel } from "@/lib/therapy";
 import { addTherapyToCalendar } from "@/lib/ics";
 import { downloadTherapyReportPdf } from "@/lib/therapy-report";
 import { cn } from "@/lib/utils";
@@ -22,7 +23,6 @@ function TherapiesPage() {
   const {
     data,
     updateTherapy,
-    deleteTherapy,
     isPrimaryCaregiverOf,
     isSecondaryCaregiverOf,
     userProfile,
@@ -58,7 +58,7 @@ function TherapiesPage() {
                   </div>
                   <div className="min-w-0">
                     <h2 className="truncate text-xl font-black tracking-tight">{p.name}</h2>
-                    <p className="text-xs text-muted-foreground">{therapies.length} terapie</p>
+                    <p className="text-xs text-muted-foreground">{therapies.length} {therapies.length === 1 ? "terapia" : "terapie"}</p>
                   </div>
                 </div>
                 <div className="flex w-full flex-wrap gap-2 sm:w-auto">
@@ -123,7 +123,7 @@ function TherapiesPage() {
                     key={t.id}
                     className={cn(
                       "rounded-3xl border border-border/60 bg-card p-4 shadow-card transition sm:p-5",
-                      t.suspended && "opacity-60",
+                      (t.suspended || !t.active) && "opacity-60",
                     )}
                   >
                     <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-3">
@@ -140,24 +140,27 @@ function TherapiesPage() {
                       <div className="min-w-0">
                         <p className="truncate text-lg font-black">{t.name}</p>
                         <p className="text-xs text-muted-foreground">
-                          {t.dosage} · {t.quantity} compressa/e
+                          {t.dosage} · {doseUnits(t.quantity)}
+                          {!t.active ? " · Interrotta" : t.suspended ? " · Sospesa" : ""}
                         </p>
                       </div>
                       {canManage && (
                         <button
-                          onClick={() => {
-                            updateTherapy(t.id, { suspended: !t.suspended });
-                            toast(t.suspended ? "Terapia riattivata" : "Terapia sospesa", {
-                              description: t.name,
-                            });
-                          }}
+                          onClick={() =>
+                            saveWithToast(
+                              () => updateTherapy(t.id, { suspended: !t.suspended }),
+                              t.suspended ? "Terapia riattivata" : "Terapia sospesa",
+                              t.name,
+                            )
+                          }
+                          hidden={!t.active}
                           className={cn(
                             "grid size-9 shrink-0 place-items-center rounded-lg border border-border/60 transition",
                             t.suspended
                               ? "text-muted-foreground hover:text-primary"
                               : "text-success hover:bg-secondary",
                           )}
-                          aria-label="Sospendi terapia"
+                          aria-label={t.suspended ? "Riattiva terapia" : "Sospendi terapia"}
                         >
                           {t.suspended ? (
                             <PowerOff className="size-4" />
@@ -187,7 +190,7 @@ function TherapiesPage() {
                               : "text-success",
                           )}
                         >
-                          {t.pillsRemaining} compresse
+                          {doseUnits(t.pillsRemaining)}
                         </span>
                       </Row>
                     </dl>
@@ -212,20 +215,7 @@ function TherapiesPage() {
                     )}
 
                     <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:flex-wrap">
-                      {canManage && (
-                        <AddTherapyDialog
-                          editTherapy={t}
-                          trigger={
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              className="w-full sm:w-auto sm:flex-1"
-                            >
-                              Modifica
-                            </Button>
-                          }
-                        />
-                      )}
+                      {canManage && <TherapyActions therapy={t} />}
                       <TooltipProvider>
                         <Tooltip>
                           <TooltipTrigger asChild>
@@ -263,21 +253,6 @@ function TherapiesPage() {
                           </TooltipContent>
                         </Tooltip>
                       </TooltipProvider>
-                      {canManage && (
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          className="w-full text-destructive hover:bg-destructive/10 hover:text-destructive sm:w-auto"
-                          onClick={() => {
-                            if (confirm(`Eliminare "${t.name}"?`)) {
-                              deleteTherapy(t.id);
-                              toast.success("Terapia eliminata");
-                            }
-                          }}
-                        >
-                          Elimina
-                        </Button>
-                      )}
                     </div>
                   </div>
                 ))}

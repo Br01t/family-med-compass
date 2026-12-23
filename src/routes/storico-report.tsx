@@ -1,8 +1,9 @@
+import { doseUnits } from "@/lib/therapy";
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { FileDown, Lock } from "lucide-react";
 import { toast } from "sonner";
-import { AppShell } from "@/components/AppShell";
+import { RoleShell } from "@/components/RoleShell";
 import { Button } from "@/components/ui/button";
 import { useFamilyMed } from "@/lib/store";
 import { fetchEventsForPatientRange, fetchPatientAdherenceHistory, type MonthlyAdherence } from "@/lib/supabase-service";
@@ -10,6 +11,7 @@ import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxi
 import type { MedicationEvent } from "@/lib/mock-data";
 import {
   doseDelayMinutes,
+  isSettled,
   formatTime,
   getDosesForPatientOnDate,
   statusLabel,
@@ -18,7 +20,7 @@ import {
   type ScheduledDose,
 } from "@/lib/therapy";
 
-import { downloadHistoryReportPdf } from "@/lib/therapy-report";
+import { downloadGroupHistoryReportPdf, downloadHistoryReportPdf } from "@/lib/therapy-report";
 import { cn } from "@/lib/utils";
 import { useFeatureToggles } from "@/lib/feature-toggles";
 import { DisabledFeatureBanner } from "@/components/DisabledFeatureBanner";
@@ -69,26 +71,37 @@ function doseMatchesStatus(dose: ScheduledDose, statuses: Set<StatusFilterKey>):
   return false;
 }
 
+/** Verifica se la sezione è attiva. Il contenuto è un componente a parte perché
+ *  React non ammette hook dopo un `return` condizionale. */
 function HistoryReportPage() {
-  const { data, subscriptionPlan } = useFamilyMed();
   const { toggles } = useFeatureToggles();
+
+  if (!toggles.storico) {
+    return (
+      <RoleShell title="Storico & Report" subtitle="Attività e aderenza">
+        <DisabledFeatureBanner featureName="Storico & Report" />
+      </RoleShell>
+    );
+  }
+
+
+  return <HistoryReportPageContent />;
+}
+
+function HistoryReportPageContent() {
+  const { data, subscriptionPlan, ownPlan, user } = useFamilyMed();
+  const [groupBusy, setGroupBusy] = useState(false);
   const [upgradeModalOpen, setUpgradeModalOpen] = useState(false);
   const patients = data.patients;
-  const [patientId, setPatientId] = useState<string | undefined>(patients[0]?.id);
+  const [chosenId, setPatientId] = useState<string | undefined>();
+  // I pazienti arrivano dopo il primo disegno: finché non si sceglie vale il primo.
+  const patientId = chosenId ?? patients[0]?.id;
   const isFree = subscriptionPlan === "free";
   const [period, setPeriod] = useState<PeriodDays>(isFree ? 7 : 30);
   const [selected, setSelected] = useState<Date | null>(null);
   const [hoveredBar, setHoveredBar] = useState<number | null>(null);
   const [therapyFilter, setTherapyFilter] = useState<Set<string>>(new Set());
   const [statusFilter, setStatusFilter] = useState<Set<StatusFilterKey>>(new Set());
-
-  if (!toggles.storico) {
-    return (
-      <AppShell title="Storico & Report" subtitle="Attività e aderenza">
-        <DisabledFeatureBanner featureName="Storico & Report" />
-      </AppShell>
-    );
-  }
 
   const now = new Date();
 
@@ -169,6 +182,9 @@ function HistoryReportPage() {
     fetchEventsForPatientRange(patientId, period)
       .then((rows) => {
         if (!cancelled) setExtraEvents(rows);
+      })
+      .catch(() => {
+        if (!cancelled) toast.error("Storico non caricato", { description: "I dati mostrati sono parziali." });
       })
       .finally(() => {
         if (!cancelled) setLoadingExtra(false);
@@ -265,7 +281,7 @@ function HistoryReportPage() {
       let dayScheduled = 0;
       let dayTaken = 0;
       for (const dose of doses) {
-        if (dose.scheduledAt > now) continue;
+        if (!isSettled(dose, now)) continue;
         scheduled++;
         dayScheduled++;
         const entry =
@@ -332,13 +348,28 @@ function HistoryReportPage() {
     };
   }, [filteredData, patientId, period, statusFilter]);
 
+  const ownPatients = patients.filter((p) => p.ownerUserId === user?.id && !p.suspendedAt);
+  const downloadGroup = async () => {
+    setGroupBusy(true);
+    try {
+      const rows = await Promise.all(ownPatients.map((p) => fetchEventsForPatientRange(p.id, period)));
+      downloadGroupHistoryReportPdf({ ...data, events: rows.flat() }, ownPatients, period);
+      toast.success("PDF di tutti i pazienti scaricato");
+    } catch (error) {
+      logger.error("[storico-report] PDF di gruppo non creato", error);
+      toast.error("PDF non creato", { description: "Controlla la connessione e riprova." });
+    } finally {
+      setGroupBusy(false);
+    }
+  };
+
   const summary = (d: Date) => {
     if (!patientId) return null;
     if (d > now) return null;
     const doses = getDosesForPatientOnDate(filteredData, patientId, d, now).filter(
       (dose) => doseMatchesStatus(dose, statusFilter),
     );
-    const past = doses.filter((x) => x.scheduledAt <= now);
+    const past = doses.filter((x) => isSettled(x, now));
     if (past.length === 0) return null;
     const missed = past.some((x) => x.status === "skipped" || x.status === "missed");
     const someLate = past.some((x) => x.status === "late" || wasTakenLate(x));
@@ -355,14 +386,14 @@ function HistoryReportPage() {
 
 
   return (
-    <AppShell
+    <RoleShell
       title="Storico & Report"
       subtitle="Assunzioni reali, aderenza e statistiche"
     >
       {/* Selettori */}
       <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
         <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:overflow-visible sm:px-0 sm:pb-0">
-          {patients.map((p) => (
+          {patients.length > 1 && patients.map((p) => (
             <button
               key={p.id}
               onClick={() => setPatientId(p.id)}
@@ -432,6 +463,18 @@ function HistoryReportPage() {
           <FileDown className="mr-1.5 size-4" />
           Scarica PDF {period}gg
         </Button>
+        {ownPlan === "max" && ownPatients.length > 1 && (
+          <Button
+            variant="outline"
+            size="sm"
+            className="w-full sm:w-auto font-bold"
+            disabled={groupBusy}
+            onClick={downloadGroup}
+          >
+            <FileDown className="mr-1.5 size-4" />
+            {groupBusy ? "Preparo…" : "PDF di tutti i pazienti"}
+          </Button>
+        )}
       </div>
 
       {/* Filtri terapie e stati (applicati a schermata + PDF) */}
@@ -530,7 +573,7 @@ function HistoryReportPage() {
 
       {/* KPI - Risolto il collasso forzando grid-cols-2 nativo e gestendo i box spaiati */}
       <div className="mt-6 grid grid-cols-2 gap-2 sm:gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
-        <Stat label={`Aderenza ${period}gg`} value={`${stats.adherence}%`} tone="primary" className="col-span-2 sm:col-span-1" />
+        <Stat label={`Aderenza ${period}gg`} value={stats.scheduled === 0 ? "–" : `${stats.adherence}%`} tone="primary" className="col-span-2 sm:col-span-1" />
         <Stat label="Dosi programmate" value={String(stats.scheduled)} tone="muted" />
         <Stat label="Dosi in ritardo" value={String(stats.late)} tone="warning" />
         <Stat label="Dosi saltate" value={String(stats.skipped)} tone="accent" />
@@ -732,7 +775,7 @@ function HistoryReportPage() {
                       {d.therapy.name}
                     </p>
                     <p className="text-xs text-muted-foreground">
-                      {d.therapy.dosage} · {d.therapy.quantity} unità
+                      {d.therapy.dosage} · {doseUnits(d.therapy.quantity)}
                     </p>
                     {d.event?.confirmedAt && (
                       <p
@@ -834,7 +877,7 @@ function HistoryReportPage() {
         featureTitle="Esportazione PDF Riservata"
         featureDescription="La generazione ed esportazione di report PDF in formato medico per il medico curante o la famiglia è disponibile nei piani Pro e Max."
       />
-    </AppShell>
+    </RoleShell>
   );
 }
 

@@ -74,7 +74,7 @@ export function UpgradeModal({
             </div>
             <div className="flex items-center gap-2">
               <Check className="size-4 text-emerald-600 shrink-0" />
-              <span>Storico illimitato, parametri vitali e report PDF</span>
+              <span>Storico fino a 6 mesi, parametri vitali e report PDF</span>
             </div>
           </div>
         </div>

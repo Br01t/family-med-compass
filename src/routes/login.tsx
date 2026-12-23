@@ -1,3 +1,4 @@
+import { pendingInvite } from "@/lib/pending-invite";
 import { useEffect, useRef, useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { Pill, AlertTriangle, Clock, ArrowLeft } from "lucide-react";
@@ -105,7 +106,7 @@ function LoginPage() {
 
     if (role === "paziente" || role === "caregiver") {
       navigate({
-        to: role === "paziente" ? "/paziente" : "/caregiver",
+        to: role === "paziente" ? "/paziente" : pendingInvite() ? "/pazienti" : "/caregiver",
         replace: true,
       });
       return;

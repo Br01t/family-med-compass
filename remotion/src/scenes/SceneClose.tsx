@@ -45,8 +45,8 @@ export const SceneClose: React.FC = () => {
         }}
       >
         <div style={{ fontSize: 86, fontWeight: 900, letterSpacing: -3, lineHeight: 1.1, maxWidth: 1400 }}>
-          La tranquillità di sapere che i tuoi cari prendono
-          <span style={{ color: C.sage }}> le medicine giuste, al momento giusto.</span>
+          La tranquillità di sapere
+          <span style={{ color: C.sage }}> chi ha preso cosa, e quando.</span>
         </div>
         <div style={{ display: "flex", alignItems: "center", gap: 24, marginTop: 60 }}>
           <div style={{ width: 92, height: 92, borderRadius: 30, background: C.sage, color: C.white, display: "grid", placeItems: "center", fontSize: 46, fontWeight: 900 }}>
@@ -54,7 +54,7 @@ export const SceneClose: React.FC = () => {
           </div>
           <div>
             <div style={{ fontSize: 62, fontWeight: 900, letterSpacing: -2 }}>FamilyMed</div>
-            <div style={{ fontSize: 28, color: C.inkSoft }}>Gratis per iniziare · familymed.app</div>
+            <div style={{ fontSize: 28, color: C.inkSoft }}>Gratis per iniziare</div>
           </div>
         </div>
       </div>

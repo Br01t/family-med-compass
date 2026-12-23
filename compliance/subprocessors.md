@@ -1,7 +1,7 @@
 # Registro dei Fornitori Terzi e Sub-Responsabili (Sub-processors)
 **Progetto:** FamilyMed  
 **Riferimento normativo:** Art. 28 Regolamento (UE) 2016/679 (GDPR)  
-**Data ultimo aggiornamento:** 14 Settembre 2026  
+**Data ultimo aggiornamento:** 23 Dicembre 2026  
 **Stato:** Documentazione tecnica di audit interno  
 
 ---
@@ -90,6 +90,24 @@ Il presente documento elenca tutti i fornitori tecnologici e infrastrutturali te
   - Se un errore JavaScript si verifica durante la manipolazione di un oggetto terapia o paziente, il payload di errore potrebbe teoricamente includere dati sanitari nello stack trace o nel context.
   - **Raccomandazione tecnica:** Disattivare o filtrare rigorosamente `reportLovableError` in ambiente di produzione (Production build), eliminando qualsiasi trasmissione di eccezioni contenenti variabili di stato clinico verso piattaforme esterne.
 
+### 2.5 Stripe (pagamenti)
+
+- **Fornitore:** Stripe Payments Europe, Ltd. (Irlanda).
+- **Servizi:** pagina di pagamento, portale clienti, rinnovi, rimborsi. Nessuno script Stripe è caricato nell'app.
+- **Dati trattati:** email, identificativo interno dell'utente, dati della carta (raccolti da Stripe), acquisti. **Nessun dato sanitario.**
+- **Ruolo:** responsabile per i pagamenti; titolare autonomo per antifrode e obblighi di legge. Accettare il DPA nella Dashboard.
+
+### 2.6 Resend (email di servizio)
+
+- **Fornitore:** Resend, Inc. (USA). DPA e SCC da accettare.
+- **Dati trattati:** indirizzo email e testo di conferme, avvisi di rinnovo e ricevute di recesso. **Nessun dato sanitario.**
+
+### 2.7 Servizi push dei browser (Google, Apple, Mozilla, Microsoft)
+
+- **Quando:** solo se l'utente attiva gli avvisi ad app chiusa.
+- **Dati trattati:** indirizzo tecnico del dispositivo e messaggio cifrato end-to-end (RFC 8291), che il servizio non può leggere.
+- **Contenuto:** generico, salvo scelta esplicita dell'utente di mostrare il farmaco.
+
 ---
 
 ## 3. Servizi Esaminati ma NON Utilizzati (Assenza di Terze Parti)
@@ -97,7 +115,7 @@ Il presente documento elenca tutti i fornitori tecnologici e infrastrutturali te
 Per massima trasparenza di audit e minimizzazione dei dati:
 
 1. **Google Analytics / Meta Pixel / Cookie di Tracciamento:** **ASSENTI**. L'applicazione non include alcuno script pubblicitario, analitico o di profilazione commerciale.
-2. **Push Notification Gateway Terzi (Firebase Cloud Messaging, OneSignal):** **ASSENTI**. Le notifiche attualmente sfruttano la Web Notification API del browser e WebSocket interni di Supabase.
+2. **Piattaforme di notifica di terzi (OneSignal, SDK Firebase):** **ASSENTI**. L'app parla direttamente con il servizio push del browser (vedi 2.7).
 3. **Server di Rendering PDF Esterni:** **ASSENTI**. La compilazione dei referti avviene al 100% nel browser tramite codice JavaScript locale (`jspdf`).
 
 ---
@@ -110,3 +128,9 @@ Per massima trasparenza di audit e minimizzazione dei dati:
 | **Cloudflare** | USA (Edge globale) | IP, Headers, Token Turnstile | SI | EU-U.S. Data Privacy Framework + SCC | TLS 1.3, WAF, No cookie tracking |
 | **Provider SMTP** | Variabile in base alla config | Email, Token auth | Da verificare | SCC / Esecuzione contratto | TLS transito |
 | **Lovable** | USA | Stack trace errori (Dev/Staging) | In revisione | Da rimuovere in Produzione | HTTPS |
+| **Stripe** | Irlanda / USA | Email, acquisti, carta (raccolta da Stripe) | Da accettare | SCC + DPF | PCI DSS, webhook firmati |
+| **Resend** | USA | Email e testo di servizio | Da accettare | SCC | TLS |
+| **Slack** | USA | Nessun dato personale: solo avvisi tecnici al gestore (tipo di errore, pagina, ora) | Non necessario finché resta così | – | TLS |
+| **Servizi push browser** | USA | Indirizzo tecnico, messaggio cifrato | Non previsto | Consenso dell'utente | Cifratura end-to-end |
+| **Cloudflare R2** (se attivi i backup) | UE | Copia cifrata del database e delle foto | Stesso DPA Cloudflare | Archiviazione UE | Cifratura `age`, chiave privata fuori dal cloud, 30 giorni |
+| **GitHub Actions** (se attivi i backup) | USA | Transito in memoria durante la copia, poi cifrata | Da accettare | SCC + DPF | Macchina temporanea, segreti cifrati |

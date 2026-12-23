@@ -1,5 +1,7 @@
 # Deploy gratuito su Cloudflare Workers
 
+Ordine completo di messa online: `MESSA_ONLINE.md`.
+
 FamilyMed è una app TanStack Start che builda in output Cloudflare (Worker + asset statici). Il piano gratuito di Cloudflare Workers è sufficiente per progetti piccoli/medi (100.000 richieste/giorno).
 
 ## 1. Prerequisiti
@@ -39,10 +41,9 @@ Servono solo per SSR / server functions, NON per il codice client:
 ```bash
 bunx wrangler secret put SUPABASE_URL
 bunx wrangler secret put SUPABASE_PUBLISHABLE_KEY
-bunx wrangler secret put VAPID_PUBLIC_KEY
-bunx wrangler secret put VAPID_PRIVATE_KEY
-bunx wrangler secret put VAPID_SUBJECT
 ```
+
+Per pagamenti ed email vedi `STRIPE_SETUP.md`, per i promemoria ad app chiusa `PUSH_SETUP.md`.
 
 ## 3. Build & deploy
 
@@ -68,6 +69,6 @@ bun run build && bunx wrangler deploy
 
 ## 6. Backend (Supabase / Lovable Cloud)
 
-Il backend rimane su Supabase — Cloudflare ospita solo il frontend + il server SSR di TanStack Start. Per il setup del database e delle edge function (`dose-scheduler`, `push-sender`, cron, redirect URL auth) vedi `DEPLOY.md`.
+Il backend rimane su Supabase — Cloudflare ospita solo il frontend + il server SSR di TanStack Start. Il database si aggiorna con `npx supabase db push`; promemoria e avvisi partono da `pg_cron`, senza Edge Function.
 
 **Importante**: dopo il primo deploy aggiungi l'URL Cloudflare tra i *Redirect URLs* del provider auth Supabase, altrimenti login/reset password non funzionano.

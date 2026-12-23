@@ -15,14 +15,14 @@ export function SecondaryCaregiverNotice({ context }: { context: Context }) {
           <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
             Puoi <b>visualizzare</b>
             {isTerapie
-              ? " le terapie, gli orari e lo storico delle dosi, e puoi confermare o rimandare le assunzioni al posto del paziente."
+              ? " le terapie, gli orari e lo storico delle dosi, e puoi confermare o saltare le dosi al posto del paziente."
               : " le scorte e l'autonomia residua di ogni farmaco, e ricevere gli avvisi di scorta bassa."}
           </p>
           <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
             <b>Non puoi</b>{" "}
             {isTerapie
-              ? "aggiungere, modificare, sospendere o eliminare terapie: queste azioni sono riservate al caregiver primario (chi ha creato il profilo del paziente o il primo che si è collegato tramite codice invito)."
-              : "aggiungere confezioni o modificare manualmente le scorte: solo il caregiver primario può gestire l'inventario. Le scorte si aggiornano comunque automaticamente ad ogni dose confermata."}
+              ? "aggiungere, modificare, sospendere o eliminare terapie: lo fa chi gestisce le terapie, cioè il caregiver principale o il paziente stesso."
+              : "aggiungere confezioni o modificare manualmente le scorte: lo fa chi gestisce le terapie, cioè il caregiver principale o il paziente stesso. Le scorte scalano comunque a ogni dose confermata."}
           </p>
         </div>
       </div>

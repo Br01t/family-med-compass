@@ -1,3 +1,7 @@
+import { avgDailyConsumption, daysLeftLabel, stockDaysLeft, stockLevel, type TherapyLike } from "@/lib/stock";
+import { formatUnits } from "@/lib/therapy";
+import { useState } from "react";
+import { changeTherapyStock } from "@/lib/supabase-service";
 import { createFileRoute } from "@tanstack/react-router";
 import {
   CalendarClock,
@@ -24,12 +28,13 @@ export const Route = createFileRoute("/scorte")({
 });
 
 function InventoryPage() {
-  const { data, updateTherapy, isPrimaryCaregiverOf, isSecondaryCaregiverOf } = useFamilyMed();
+  const [adding, setAdding] = useState<string | null>(null);
+  const { data, retryDataLoad, isPrimaryCaregiverOf, isSecondaryCaregiverOf } = useFamilyMed();
   const { toggles } = useFeatureToggles();
 
   if (!toggles.scorte) {
     return (
-      <AppShell title="Gestione scorte" subtitle="Confezioni e compresse residue">
+      <AppShell title="Gestione scorte" subtitle="Unità rimaste e giorni di autonomia">
         <DisabledFeatureBanner featureName="Scorte farmaci" />
       </AppShell>
     );
@@ -37,25 +42,35 @@ function InventoryPage() {
 
   const grouped = data.patients.map((p) => ({
     patient: p,
-    items: data.therapies.filter((t) => t.patientId === p.id),
+    items: data.therapies.filter((t) => t.patientId === p.id && t.active),
     canManage: isPrimaryCaregiverOf(p.id),
-  }));
+  })).filter((g) => g.items.length > 0);
   const hasSecondaryRole = data.patients.some((p) => isSecondaryCaregiverOf(p.id));
 
-  const addPack = (id: string) => {
+  const addPack = async (id: string) => {
     const t = data.therapies.find((x) => x.id === id);
-    if (!t) return;
-    updateTherapy(id, {
-      packs: t.packs + 1,
-      pillsRemaining: t.pillsRemaining + t.pillsPerPack,
-    });
-    toast.success("Confezione aggiunta", { description: `${t.name} +${t.pillsPerPack} compresse` });
+    if (!t || adding) return;
+    setAdding(id);
+    try {
+      const remaining = await changeTherapyStock(id, { packs: 1 });
+      retryDataLoad();
+      toast.success("Confezione aggiunta", { description: `${t.name}: ora ${remaining} compresse` });
+    } catch {
+      toast.error("Confezione non aggiunta", { description: "Controlla la connessione e riprova." });
+    } finally {
+      setAdding(null);
+    }
   };
 
   return (
-    <AppShell title="Gestione scorte" subtitle="Confezioni e compresse residue">
+    <AppShell title="Gestione scorte" subtitle="Unità rimaste e giorni di autonomia">
       <div className="w-full max-w-full block space-y-8 text-left min-w-0 overflow-hidden">
         {hasSecondaryRole && <SecondaryCaregiverNotice context="scorte" />}
+        {grouped.length === 0 && (
+          <p className="rounded-3xl border border-dashed border-border/60 bg-card p-8 text-center text-sm text-muted-foreground">
+            Nessuna terapia attiva: le scorte compaiono qui quando ne aggiungi una.
+          </p>
+        )}
         {grouped.map(({ patient, items, canManage }) => (
           <section key={patient.id} className="block w-full min-w-0">
             <h2 className="mb-4 text-base sm:text-lg font-black tracking-tight">{patient.name}</h2>
@@ -63,22 +78,8 @@ function InventoryPage() {
             {/* VISTA MOBILE: Lista di Card (nascosta da md: in su) */}
             <div className="space-y-3 md:hidden">
               {items.map((t) => {
-                const perDay = t.quantity * t.times.length;
-                const daysLeft = Math.floor(t.pillsRemaining / Math.max(perDay, 1));
-                const pct = Math.min(
-                  100,
-                  Math.round((t.pillsRemaining / (t.pillsPerPack * Math.max(t.packs, 1))) * 100),
-                );
-                const level =
-                  pct <= 10
-                    ? "Critico"
-                    : pct <= 25
-                      ? "Basso"
-                      : pct <= 50
-                        ? "Medio"
-                        : pct <= 75
-                          ? "Buono"
-                          : "Pieno";
+                const { label: level, pct, tone } = stockLevel(t);
+                const daysLeft = daysLeftLabel(stockDaysLeft(t));
 
                 return (
                   <div
@@ -99,10 +100,7 @@ function InventoryPage() {
                       <span
                         className={cn(
                           "shrink-0 rounded-full px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider",
-                          pct <= 25
-                            ? "bg-accent-soft text-accent"
-                            : pct <= 50
-                              ? "bg-warning/15 text-warning-foreground"
+                          tone === "bad" ? "bg-accent-soft text-accent" : tone === "warn" ? "bg-warning/15 text-warning-foreground"
                               : "bg-success/10 text-success",
                         )}
                       >
@@ -114,21 +112,17 @@ function InventoryPage() {
                     <div className="grid grid-cols-2 gap-2 border-t border-b border-border/40 py-2.5 text-xs">
                       <div>
                         <p className="text-muted-foreground text-[10px] uppercase font-bold tracking-wider">
-                          Compresse
+                          Unità rimaste
                         </p>
                         <p className="font-mono font-bold mt-0.5">
-                          {t.pillsRemaining}
-                          <span className="text-muted-foreground font-normal">
-                            {" "}
-                            / {t.pillsPerPack * Math.max(t.packs, 1)}
-                          </span>
+                          {formatUnits(t.pillsRemaining)}
                         </p>
                       </div>
                       <div>
                         <p className="text-muted-foreground text-[10px] uppercase font-bold tracking-wider">
                           Autonomia
                         </p>
-                        <p className="font-semibold mt-0.5">~{daysLeft} giorni</p>
+                        <p className="font-semibold mt-0.5">{daysLeft}</p>
                       </div>
                     </div>
 
@@ -138,15 +132,7 @@ function InventoryPage() {
                         <div
                           className={cn(
                             "h-full transition-all",
-                            pct <= 10
-                              ? "bg-accent"
-                              : pct <= 25
-                                ? "bg-warning"
-                                : pct <= 50
-                                  ? "bg-warning/70"
-                                  : pct <= 75
-                                    ? "bg-primary"
-                                    : "bg-success",
+                            tone === "bad" ? "bg-accent" : tone === "warn" ? "bg-warning" : "bg-success",
                           )}
                           style={{ width: `${pct}%` }}
                         />
@@ -156,7 +142,7 @@ function InventoryPage() {
                           size="sm"
                           variant="outline"
                           className="h-8 text-xs shrink-0"
-                          onClick={() => addPack(t.id)}
+                          disabled={adding !== null} onClick={() => addPack(t.id)}
                         >
                           <Plus className="mr-1 size-3.5" /> Confezione
                         </Button>
@@ -173,7 +159,7 @@ function InventoryPage() {
                 <thead className="bg-surface-muted text-left text-[11px] font-bold uppercase tracking-widest text-muted-foreground">
                   <tr>
                     <th className="px-4 py-3">Farmaco</th>
-                    <th className="px-4 py-3">Compresse</th>
+                    <th className="px-4 py-3">Unità rimaste</th>
                     <th className="px-4 py-3">Autonomia</th>
                     <th className="px-4 py-3">Livello</th>
                     <th className="px-4 py-3 text-right">Azioni</th>
@@ -181,24 +167,8 @@ function InventoryPage() {
                 </thead>
                 <tbody>
                   {items.map((t) => {
-                    const perDay = t.quantity * t.times.length;
-                    const daysLeft = Math.floor(t.pillsRemaining / Math.max(perDay, 1));
-                    const pct = Math.min(
-                      100,
-                      Math.round(
-                        (t.pillsRemaining / (t.pillsPerPack * Math.max(t.packs, 1))) * 100,
-                      ),
-                    );
-                    const level =
-                      pct <= 10
-                        ? "Critico"
-                        : pct <= 25
-                          ? "Basso"
-                          : pct <= 50
-                            ? "Medio"
-                            : pct <= 75
-                              ? "Buono"
-                              : "Pieno";
+                    const { label: level, pct, tone } = stockLevel(t);
+                const daysLeft = daysLeftLabel(stockDaysLeft(t));
                     return (
                       <tr key={t.id} className="border-t border-border/50">
                         <td className="px-4 py-4">
@@ -213,28 +183,16 @@ function InventoryPage() {
                           </div>
                         </td>
                         <td className="px-4 py-4 font-mono font-semibold">
-                          {t.pillsRemaining}
-                          <span className="text-xs text-muted-foreground">
-                            {" "}
-                            / {t.pillsPerPack * Math.max(t.packs, 1)}
-                          </span>
+                          {formatUnits(t.pillsRemaining)}
                         </td>
-                        <td className="px-4 py-4">~{daysLeft} giorni</td>
+                        <td className="px-4 py-4">{daysLeft}</td>
                         <td className="px-4 py-4">
                           <div className="flex items-center gap-2">
                             <div className="h-2 w-24 overflow-hidden rounded-full bg-secondary">
                               <div
                                 className={cn(
                                   "h-full transition-all",
-                                  pct <= 10
-                                    ? "bg-accent"
-                                    : pct <= 25
-                                      ? "bg-warning"
-                                      : pct <= 50
-                                        ? "bg-warning/70"
-                                        : pct <= 75
-                                          ? "bg-primary"
-                                          : "bg-success",
+                                  tone === "bad" ? "bg-accent" : tone === "warn" ? "bg-warning" : "bg-success",
                                 )}
                                 style={{ width: `${pct}%` }}
                               />
@@ -242,10 +200,7 @@ function InventoryPage() {
                             <span
                               className={cn(
                                 "rounded-full px-2 py-0.5 text-[10px] font-bold uppercase",
-                                pct <= 25
-                                  ? "bg-accent-soft text-accent"
-                                  : pct <= 50
-                                    ? "bg-warning/15 text-warning-foreground"
+                                tone === "bad" ? "bg-accent-soft text-accent" : tone === "warn" ? "bg-warning/15 text-warning-foreground"
                                     : "bg-success/10 text-success",
                               )}
                             >
@@ -255,7 +210,7 @@ function InventoryPage() {
                         </td>
                         <td className="px-4 py-4 text-right">
                           {canManage && (
-                            <Button size="sm" variant="outline" onClick={() => addPack(t.id)}>
+                            <Button size="sm" variant="outline" disabled={adding !== null} onClick={() => addPack(t.id)}>
                               <Plus className="mr-1 size-4" /> Confezione
                             </Button>
                           )}
@@ -312,80 +267,6 @@ function InventoryPage() {
   );
 }
 // ---------- Previsioni esaurimento scorte ----------
-
-type TherapyLike = {
-  id: string;
-  patientId: string;
-  name: string;
-  dosage: string;
-  quantity: number;
-  times: string[];
-  recurrence:
-    | { kind: "daily" }
-    | { kind: "weekdays" }
-    | { kind: "weekend" }
-    | { kind: "every_x_days"; x: number }
-    | { kind: "specific_days"; days: number[] };
-  startDate: string;
-  endDate?: string;
-  pillsRemaining: number;
-  pillsPerPack: number;
-  lowStockThreshold: number;
-  active: boolean;
-  suspended: boolean;
-};
-
-function scheduledOnDate(t: TherapyLike, date: Date): boolean {
-  // Difensivo: terapie con dati incompleti/legacy (start date mancante o non
-  // valida, recurrence assente) non devono far crashare l'intera card delle
-  // previsioni — vengono semplicemente considerate "non programmabili" quel giorno.
-  if (!t.startDate) return false;
-  const start = new Date(t.startDate + "T00:00:00");
-  if (Number.isNaN(start.getTime())) return false;
-
-  const day = new Date(date);
-  day.setHours(0, 0, 0, 0);
-  if (day < start) return false;
-  if (t.endDate && day > new Date(t.endDate + "T23:59:59")) return false;
-
-  if (!t.recurrence || !t.recurrence.kind) return false;
-
-  const dow = day.getDay();
-  switch (t.recurrence.kind) {
-    case "daily":
-      return true;
-    case "weekdays":
-      return dow >= 1 && dow <= 5;
-    case "weekend":
-      return dow === 0 || dow === 6;
-    case "every_x_days": {
-      const x = t.recurrence.x;
-      if (!x || x <= 0) return false;
-      const diff = Math.floor((day.getTime() - start.getTime()) / 86_400_000);
-      return diff % x === 0;
-    }
-    case "specific_days":
-      return Array.isArray(t.recurrence.days) && t.recurrence.days.includes(dow);
-    default:
-      return false;
-  }
-}
-
-/** Compresse consumate in media al giorno, stimata sui prossimi 30 giorni di calendario. */
-function avgDailyConsumption(t: TherapyLike): number {
-  const timesCount = Array.isArray(t.times) ? t.times.length : 0;
-  const quantity = Number(t.quantity) || 0;
-  const perDoseDay = quantity * Math.max(timesCount, 1);
-  if (perDoseDay <= 0) return 0;
-  let doseDays = 0;
-  const today = new Date();
-  for (let i = 0; i < 30; i++) {
-    const d = new Date(today);
-    d.setDate(d.getDate() + i);
-    if (scheduledOnDate(t, d)) doseDays++;
-  }
-  return (doseDays * perDoseDay) / 30;
-}
 
 const dayFmt = new Intl.DateTimeFormat("it-IT", { weekday: "long", day: "numeric", month: "long" });
 

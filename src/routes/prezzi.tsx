@@ -53,7 +53,7 @@ function PublicPricingPage() {
           Scegli la tranquillità per la tua famiglia
         </h1>
         <p className="mx-auto max-w-2xl text-base sm:text-lg text-stone-600 leading-relaxed font-normal">
-          Nessun costo nascosto, nessun vincolo. Puoi iniziare gratuitamente e passare a un piano superiore quando la famiglia ha bisogno di collaborare.
+          Prezzi con imposte incluse, senza vincoli. Puoi iniziare gratuitamente e passare a un piano superiore quando la famiglia ha bisogno di collaborare.
         </p>
 
         {/* Annual / Monthly Billing Switcher */}
@@ -99,9 +99,9 @@ function PublicPricingPage() {
             highlighted={false}
             features={[
               { text: "1 Paziente gestibile", highlight: false },
-              { text: "1 Persona (solo titolare)", highlight: false },
+              { text: "1 persona per paziente", highlight: false },
               { text: "Max 3 terapie attive", highlight: false },
-              { text: "1 Orario promemoria fisso", highlight: false },
+              { text: "Promemoria per ogni orario", highlight: false },
               { text: "Storico diario ultimi 7 giorni", highlight: false },
               { text: "Export Dati Personali (GDPR)", highlight: true },
             ]}
@@ -114,16 +114,15 @@ function PublicPricingPage() {
             periodLabel={isAnnual ? "3,33 € / mese (39,99 €/anno)" : "4,99 € / mese"}
             badge="Più scelto dalle famiglie"
             tagline="Per fratelli, famiglie e badanti che vogliono coordinarsi."
-            ctaText="Prova il piano Pro"
+            ctaText="Scegli Pro"
             ctaLink="/registrati"
             highlighted={true}
             features={[
               { text: "Fino a 2 Pazienti gestibili", highlight: true },
               { text: "Fino a 5 Caregiver per paziente (Titolare + 4)", highlight: true },
               { text: "Terapie attive illimitate", highlight: true },
-              { text: "Promemoria multipli e scaglionati", highlight: true },
               { text: "Foto del farmaco e della confezione", highlight: true },
-              { text: "Storico diario & assunzioni illimitato", highlight: true },
+              { text: "Storico assunzioni 6 mesi, diario 24 mesi", highlight: true },
               { text: "Parametri vitali (Pressione, Glicemia, Peso, SpO₂)", highlight: true },
               { text: "Controllo scorte & avviso esaurimento", highlight: true },
               { text: "Report PDF per il medico (7/30/90 giorni)", highlight: true },
@@ -135,10 +134,10 @@ function PublicPricingPage() {
           <PricingCard
             name="Max"
             price={isAnnual ? 79.99 / 12 : 9.99}
-            periodLabel={isAnnual ? "6,66 € / mese (79,99 €/anno)" : "9,99 € / mese"}
+            periodLabel={isAnnual ? "6,67 € / mese (79,99 €/anno)" : "9,99 € / mese"}
             badge="Per famiglie estese e gruppi di cura"
             tagline="Per chi gestisce più anziani o necessita di permessi avanzati."
-            ctaText="Attiva il piano Max"
+            ctaText="Scegli Max"
             ctaLink="/registrati"
             highlighted={false}
             features={[
@@ -146,9 +145,8 @@ function PublicPricingPage() {
               { text: "Fino a 10 Caregiver per paziente (Titolare + 9)", highlight: true },
               { text: "Tutte le funzioni del piano Pro incluse", highlight: true },
               { text: "Registro attività completo (Audit Log)", highlight: true },
-              { text: "Gestione avanzata delle deleghe e badanti", highlight: true },
-              { text: "Report clinico aggregato per medico o struttura", highlight: true },
-              { text: "Assistenza via email prioritaria entro 12 ore", highlight: true },
+              { text: "Report PDF unico con tutti i tuoi pazienti", highlight: true },
+              { text: "Assistenza via email prioritaria", highlight: true },
             ]}
           />
         </div>
@@ -187,21 +185,21 @@ function PublicPricingPage() {
               {/* Category: Capacità */}
               <TableCategoryHeader title="Capacità & Condivisione" />
               <TableRow label="Pazienti gestibili" free="1" pro="Fino a 2" max="Fino a 10" />
-              <TableRow label="Caregiver per paziente" free="1 (solo titolare)" pro="Fino a 5 (Titolare + 4)" max="Fino a 10 (Titolare + 9)" />
+              <TableRow label="Caregiver per paziente" free="1" pro="Fino a 5 (Titolare + 4)" max="Fino a 10 (Titolare + 9)" />
               <TableRow label="Terapie attive per paziente" free="Max 3" pro="Illimitate" max="Illimitate" />
 
               {/* Category: Funzionalità Cliniche */}
               <TableCategoryHeader title="Gestione Terapia & Salute" />
-              <TableRow label="Promemoria d'assunzione" free="1 orario fisso" pro="Multipli & personalizzabili" max="Multipli & personalizzabili" />
+              <TableRow label="Promemoria d'assunzione" free={true} pro={true} max={true} />
               <TableRow label="Foto confezione e farmaco" free={false} pro={true} max={true} />
-              <TableRow label="Diario del benessere & Note" free="Ultimi 7 giorni" pro="Illimitato" max="Illimitato" />
+              <TableRow label="Diario del benessere & Note" free="Ultimi 7 giorni" pro="Ultimi 24 mesi" max="Ultimi 24 mesi" />
               <TableRow label="Parametri vitali (pressione, glicemia, peso)" free={false} pro={true} max={true} />
               <TableRow label="Monitoraggio scorte pillole" free="Contatore base" pro="Storico + Previsione" max="Storico + Previsione" />
 
               {/* Category: Report & Gruppo */}
               <TableCategoryHeader title="Report, Ruoli & Sicurezza" />
               <TableRow label="Report PDF per il medico" free={false} pro="7 / 30 / 90 giorni" max="Singoli + Aggregato multi-paziente" />
-              <TableRow label="Ruoli & Permessi caregiver" free={false} pro="Principale / Secondario" max="Granulari (es. Sola lettura)" />
+              <TableRow label="Ruoli & Permessi caregiver" free={false} pro="Principale / Secondario" max="Principale / Secondario" />
               <TableRow label="Audit Log (Registro attività)" free={false} pro={false} max={true} />
               <TableRow label="Export Dati Personali (GDPR)" free={true} pro={true} max={true} />
               <TableRow label="Supporto clienti" free="Email standard" pro="Email standard" max="Email prioritaria" />
@@ -218,7 +216,7 @@ function PublicPricingPage() {
           </div>
           <div className="space-y-2 text-center sm:text-left">
             <h3 className="font-display text-xl font-bold text-stone-900 italic tracking-tight">
-              Privacy e Dati Sanitari Protetti al 100% (GDPR)
+              Privacy e protezione dei dati sanitari (GDPR)
             </h3>
             <p className="text-base text-stone-600 leading-relaxed font-normal">
               La salute dei tuoi cari è preziosa. I dati inseriti su FamilyMed sono protetti da crittografia at rest e non verranno mai venduti o condivisi con terzi. Il diritto di esportare o cancellare tutti i dati personali è garantito gratuitamente su tutti i piani.
@@ -438,15 +436,31 @@ const FAQS = [
   },
   {
     q: "Come posso coinvolgere i miei fratelli o la badante?",
-    a: "Con i piani Pro e Max puoi generare un codice invito o un QR Code sicuro dall'app e condividerlo via WhatsApp. Chi riceve il codice entrerà immediatamente nel gruppo di cura del paziente.",
+    a: "Generi un codice invito, un link o un QR dall'app e lo mandi in privato: vale 24 ore e si usa una volta sola. Con Free il paziente può essere seguito da 1 persona, con Pro da 5, con Max da 10.",
+  },
+  {
+    q: "Posso usarla per me, senza un caregiver?",
+    a: "Sì. Registrati come paziente, inserisci le tue medicine e ricevi i promemoria. In seguito puoi invitare qualcuno e decidere se le terapie continui a gestirle tu o le gestisce lui.",
   },
   {
     q: "Come posso cambiare o disdire il piano?",
-    a: "Puoi aggiornare o disdire il tuo abbonamento in qualsiasi momento dalle Impostazioni dell'app in 1 solo tap, senza penali né vincoli.",
+    a: "Dalla pagina Abbonamento dell'app, quando vuoi e senza penali. Se disdici, il piano resta attivo fino alla fine del periodo già pagato e poi passi a Free.",
   },
   {
     q: "Cosa succede ai dati del paziente se disdico l'abbonamento?",
-    a: "I tuoi dati non vengono mai cancellati dopo una disdetta. Accederai semplicemente nei limiti del piano Free e potrai esportarli o riattivare il piano in qualsiasi momento.",
+    a: "Scegli tu cosa mantenere attivo nei limiti del piano Free. Pazienti, terapie e caregiver in più vengono sospesi e conservati per 30 giorni: se riattivi il piano entro quel termine li ritrovi, altrimenti vengono eliminati definitivamente. Prima della disdetta puoi esportare tutti i tuoi dati.",
+  },
+  {
+    q: "Come si paga? Il rinnovo è automatico?",
+    a: "Con carta, sulla pagina sicura di Stripe: FamilyMed non vede né conserva i dati della carta. L'abbonamento si rinnova da solo ogni mese o ogni anno finché non lo disdici. Per gli abbonamenti annuali ti avvisiamo via email almeno 30 giorni prima.",
+  },
+  {
+    q: "E se cambio idea?",
+    a: "Hai 14 giorni dall'acquisto per recedere senza dare spiegazioni, con il pulsante «Recedi dal contratto qui» nella pagina Abbonamento. Ti rimborsiamo i giorni non usati.",
+  },
+  {
+    q: "I promemoria arrivano anche ad app chiusa?",
+    a: "Sì, se attivi le notifiche dalle Impostazioni. Su iPhone bisogna prima aggiungere FamilyMed alla schermata Home. Le notifiche dipendono da telefono, rete e batteria: sono un aiuto, non sostituiscono l'attenzione di chi prende o somministra la terapia.",
   },
   {
     q: "I dati sanitari del mio familiare sono al sicuro?",

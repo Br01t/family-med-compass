@@ -1,5 +1,6 @@
+import { clearInvite, pendingInvite } from "@/lib/pending-invite";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { KeyRound, Link2Off, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { AppShell } from "@/components/AppShell";
@@ -7,8 +8,8 @@ import { AddPatientDialog } from "@/components/AddPatientDialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useFamilyMed } from "@/lib/store";
-import { getAdherenceForPatient, getNextDose, formatTime } from "@/lib/therapy";
-import { cn } from "@/lib/utils";
+import { ageLabel, getAdherenceForPatient, getNextDose, formatTime } from "@/lib/therapy";
+import { cn, errorText } from "@/lib/utils";
 
 export const Route = createFileRoute("/pazienti/")({
   head: () => ({ meta: [{ title: "Pazienti — FamilyMed" }] }),
@@ -18,6 +19,7 @@ export const Route = createFileRoute("/pazienti/")({
 function PatientsListPage() {
   const {
     data,
+    user,
     redeemInvite,
     unfollowPatient,
     deletePatient,
@@ -29,6 +31,12 @@ function PatientsListPage() {
   const isCaregiver = userProfile?.role === "caregiver";
   const [code, setCode] = useState("");
   const [redeeming, setRedeeming] = useState(false);
+
+  // Aperto da un link o QR d'invito: il codice è già scritto, resta solo da confermare.
+  useEffect(() => {
+    const invite = pendingInvite();
+    if (invite) setCode(invite);
+  }, []);
 
   async function handleRedeem(e: React.FormEvent) {
     e.preventDefault();
@@ -44,8 +52,9 @@ function PatientsListPage() {
         description: "Ora fai parte della famiglia di questo paziente.",
       });
       setCode("");
+      clearInvite();
     } catch (err) {
-      const msg = err instanceof Error ? err.message : "Riprova.";
+      const msg = errorText(err, "Riprova.");
       toast.error("Impossibile usare il codice", { description: msg });
     } finally {
       setRedeeming(false);
@@ -59,7 +68,7 @@ function PatientsListPage() {
       toast.success("Scollegato dalla famiglia", { description: name });
     } catch (e) {
       toast.error("Impossibile scollegare", {
-        description: e instanceof Error ? e.message : "Riprova.",
+        description: errorText(e, "Riprova."),
       });
     }
   }
@@ -80,7 +89,7 @@ function PatientsListPage() {
             <div>
               <h2 className="text-base font-black">Collegati a un nuovo paziente</h2>
               <p className="text-xs text-muted-foreground">
-                Inserisci il codice invito generato dal paziente dalle sue Impostazioni.
+                Inserisci il codice che ti ha dato il paziente (da Account, «Chi mi segue») o il caregiver principale (dal Gruppo di cura).
               </p>
             </div>
           </div>
@@ -144,20 +153,22 @@ function PatientsListPage() {
                           )}
                         </div>
                         <p className="text-xs text-muted-foreground">
-                          {p.birthYear ? new Date().getFullYear() - p.birthYear : "?"} anni
+                          {ageLabel(p.birthYear)}
                         </p>
                       </div>
                       <p
                         className={cn(
-                          "shrink-0 text-xl font-black sm:text-2xl",
-                          adherence >= 90
+                          "mr-9 shrink-0 text-xl font-black sm:mr-0 sm:text-2xl",
+                          adherence === null
+                            ? "text-muted-foreground"
+                            : adherence >= 90
                             ? "text-success"
                             : adherence >= 75
                               ? "text-primary"
                               : "text-accent",
                         )}
                       >
-                        {adherence}%
+                        {adherence === null ? "–" : `${adherence}%`}
                       </p>
                     </div>
                     <div className="mt-4 rounded-xl bg-surface-muted p-3 text-sm">
@@ -176,7 +187,7 @@ function PatientsListPage() {
                   </Link>
 
                   <div className="absolute right-3 top-3 flex gap-2 opacity-100 transition sm:right-4 sm:top-4 sm:opacity-0 sm:group-hover:opacity-100">
-                    {isCaregiver && (
+                    {isCaregiver && p.ownerUserId !== user?.id && (
                       <button
                         className="grid size-8 place-items-center rounded-lg border border-border/60 bg-card text-muted-foreground hover:border-primary/40 hover:bg-primary/10 hover:text-primary"
                         aria-label="Scollegati dalla famiglia"
@@ -188,19 +199,24 @@ function PatientsListPage() {
                         <Link2Off className="size-3.5" />
                       </button>
                     )}
+                    {/* solo chi l'ha creato: chi ha un proprio account cancella da sé i suoi dati */}
+                    {p.ownerUserId === user?.id && (
                     <button
                       className="grid size-8 place-items-center rounded-lg border border-border/60 bg-card text-muted-foreground hover:border-destructive/40 hover:bg-destructive/10 hover:text-destructive"
                       aria-label="Elimina paziente"
                       onClick={(e) => {
                         e.preventDefault();
                         if (confirm(`Eliminare il paziente "${p.name}" e tutte le sue terapie?`)) {
-                          deletePatient(p.id);
-                          toast.success("Paziente eliminato", { description: p.name });
+                          deletePatient(p.id).then(
+                            () => toast.success("Paziente eliminato", { description: p.name }),
+                            () => toast.error("Paziente non eliminato", { description: "Riprova." }),
+                          );
                         }
                       }}
                     >
                       <Trash2 className="size-3.5" />
                     </button>
+                    )}
                   </div>
                 </div>
               );

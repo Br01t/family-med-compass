@@ -5,7 +5,7 @@ import { Chip } from "../components/Phone";
 const notifs = [
   { icon: "!", title: "Dose dimenticata", body: "Lasix delle 16:00 · Mario", color: C.clay },
   { icon: "✓", title: "Mario ha confermato", body: "Cardioaspirina · 08:02", color: C.sage },
-  { icon: "▾", title: "Scorte in esaurimento", body: "Metformina · 4 compresse", color: C.amber },
+  { icon: "▾", title: "Scorte in esaurimento", body: "Metformina · 4 unità", color: C.amber },
 ];
 
 export const SceneAlert: React.FC = () => {
@@ -17,13 +17,13 @@ export const SceneAlert: React.FC = () => {
   return (
     <AbsoluteFill style={{ fontFamily: FONT, flexDirection: "row", alignItems: "center", padding: "0 150px", gap: 100 }}>
       <div style={{ flex: 1, opacity: enter, transform: `translateX(${interpolate(enter, [0, 1], [-50, 0])}px)` }}>
-        <Chip label="Nessuna dose scivola via" color={C.clay} bg={C.claySoft} />
+        <Chip label="Dosi non confermate" color={C.clay} bg={C.claySoft} />
         <div style={{ fontSize: 94, fontWeight: 900, letterSpacing: -3, lineHeight: 1.05, marginTop: 26 }}>
-          Se salta<br />una dose,<br />
-          <span style={{ color: C.clay }}>lo sai subito.</span>
+          Dose non<br />confermata?<br />
+          <span style={{ color: C.clay }}>Ti avvisiamo.</span>
         </div>
         <div style={{ fontSize: 34, color: C.inkSoft, marginTop: 26, maxWidth: 640, lineHeight: 1.35 }}>
-          Promemoria, rimando unico, marcatura automatica come dimenticata e alert in dashboard.
+          Promemoria, un solo rimando, poi la dose risulta dimenticata e la famiglia riceve l'avviso.
         </div>
       </div>
 

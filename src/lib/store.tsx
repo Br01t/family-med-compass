@@ -33,7 +33,8 @@ import {
   addPatientDoc,
   deletePatientDoc,
   createTherapyDoc,
-  saveTherapyDoc,
+  updateTherapyDoc,
+  fetchTherapiesOnce,
   deleteTherapyDoc,
   saveEventDoc,
   updateNotificationReadState,
@@ -42,7 +43,6 @@ import {
   unfollowPatient as unfollowPatientDoc,
   createFamilyInvite,
   redeemFamilyInvite,
-  insertNotificationDoc,
   fetchCaregiverIdsForPatient,
   invalidateCaregiverCaches,
   saveCaregiverDoc,
@@ -56,6 +56,8 @@ import {
 
 import { type SubscriptionPlan, getPlanLimits, PLAN_LIMITS } from "./subscription";
 import { logger } from "@/lib/logger";
+import { sessionNeedsMfa } from "@/lib/mfa";
+import { disablePush, refreshPush } from "@/lib/push-client";
 
 // ---------------------------------------------------------------------------
 // Il context è diviso in TRE parti indipendenti (Auth / Data / Actions)
@@ -89,6 +91,8 @@ type AuthCtx = {
   // se è stato invitato da un titolare Pro/Max, questo campo È Pro/Max,
   // non serve risolverlo per-paziente lato client.
   subscriptionPlan: SubscriptionPlan;
+  /** Piano pagato in proprio (vedi usePatientPlan). */
+  ownPlan: SubscriptionPlan;
   loadingAuth: boolean;
   // Errore infrastrutturale (rete/Supabase) su uno o più caricamenti dati,
   // distinto da "nessun dato": la UI lo usa per mostrare un banner invece
@@ -110,25 +114,27 @@ type ActionsCtx = {
   }) => Promise<void>;
   redeemInvite: (code: string) => Promise<string>;
   createInvite: (patientId: string, ttlMinutes?: number, maxUses?: number) => Promise<FamilyInvite>;
+  /** Rilegge i pazienti seguiti (e quindi chi è il principale). */
+  refreshPatients: () => Promise<void>;
   unfollowPatient: (patientId: string) => Promise<void>;
   setRole: (role: Role) => void;
   setCurrentPatient: (id: string) => void;
-  confirmDose: (params: { therapyId: string; scheduledAt: Date; confirmedBy: string }) => void;
-  skipDose: (params: { therapyId: string; scheduledAt: Date }) => void;
-  snoozeDose: (params: { therapyId: string; scheduledAt: Date; minutes?: number }) => void;
+  confirmDose: (params: { therapyId: string; scheduledAt: Date; confirmedBy: string }) => Promise<void>;
+  skipDose: (params: { therapyId: string; scheduledAt: Date }) => Promise<void>;
+  snoozeDose: (params: { therapyId: string; scheduledAt: Date; minutes?: number }) => Promise<void>;
   acknowledgeDose: (params: {
     therapyId: string;
     scheduledAt: Date;
     note?: string;
   }) => Promise<void>;
-  addTherapy: (t: Therapy) => void;
-  updateTherapy: (id: string, patch: Partial<Therapy>) => void;
-  deleteTherapy: (id: string) => void;
+  addTherapy: (t: Therapy) => Promise<void>;
+  updateTherapy: (id: string, patch: Partial<Therapy>) => Promise<void>;
+  deleteTherapy: (id: string) => Promise<void>;
   addPatient: (p: Patient) => Promise<void>;
-  deletePatient: (id: string) => void;
-  markNotificationRead: (id: string) => void;
-  markNotificationsRead: (ids: string[]) => void;
-  markAllRead: () => void;
+  deletePatient: (id: string) => Promise<void>;
+  markNotificationRead: (id: string) => Promise<void>;
+  markNotificationsRead: (ids: string[]) => Promise<void>;
+  markAllRead: () => Promise<void>;
   resetDemoData: () => void;
   logout: () => Promise<void>;
   isPrimaryCaregiverOf: (patientId: string) => boolean;
@@ -230,7 +236,9 @@ export function FamilyMedProvider({ children }: { children: ReactNode }) {
       data: { subscription },
     } = supabase.auth.onAuthStateChange(async (_event, session) => {
       const u = session?.user ?? null;
-      if (!u) {
+      // Con la verifica in due passaggi attiva, la sola password non basta: finché manca
+      // il codice l'utente è trattato come non connesso (il login mostra il passaggio 2).
+      if (!u || sessionNeedsMfa(session)) {
         finalizeAuth(null, null);
         return;
       }
@@ -359,6 +367,38 @@ export function FamilyMedProvider({ children }: { children: ReactNode }) {
     };
   }, [user, userProfile, currentPatientId, patients, reloadTick]);
 
+  // Dopo una conferma il server scala la scorta: si rilegge, così il numero mostrato è quello vero.
+  const takenCount = events.reduce((n, e) => n + (e.status === "taken" ? 1 : 0), 0);
+  const prevTakenRef = useRef(0);
+  const visibleIdsRef = useRef<string[]>([]);
+  visibleIdsRef.current = Array.from(new Set(therapies.map((t) => t.patientId)));
+  useEffect(() => {
+    const increased = takenCount > prevTakenRef.current;
+    prevTakenRef.current = takenCount;
+    if (!user || !increased || visibleIdsRef.current.length === 0) return;
+    const timer = window.setTimeout(() => {
+      fetchTherapiesOnce(visibleIdsRef.current).then(setTherapies).catch(() => undefined);
+    }, 1500);
+    return () => window.clearTimeout(timer);
+  }, [takenCount, user]);
+
+  // Senza rete o con l'app in secondo piano gli aggiornamenti in tempo reale si perdono: al ritorno si rilegge.
+  useEffect(() => {
+    if (!user) return;
+    let hiddenAt = 0;
+    const onChange = () => {
+      if (document.visibilityState === "hidden") hiddenAt = Date.now();
+      else if (hiddenAt && Date.now() - hiddenAt > 60_000) setReloadTick((n) => n + 1);
+    };
+    const onOnline = () => setReloadTick((n) => n + 1);
+    document.addEventListener("visibilitychange", onChange);
+    window.addEventListener("online", onOnline);
+    return () => {
+      document.removeEventListener("visibilitychange", onChange);
+      window.removeEventListener("online", onOnline);
+    };
+  }, [user]);
+
   // Merge Supabase database and Local configuration state
   const data = useMemo<FamilyMedData>(() => {
     if (user) {
@@ -389,19 +429,9 @@ export function FamilyMedProvider({ children }: { children: ReactNode }) {
 
   const setRole = useCallback(
     (role: Role) => {
-      if (user && userProfile && supabase) {
-        // Update role in profiles table
-        supabase
-          .from("profiles")
-          .update({ role })
-          .eq("id", user.id)
-          .then(({ error }) => {
-            if (error) logger.error("Errore aggiornamento ruolo:", error.message);
-          });
-      }
       setLocalData((d) => ({ ...d, currentRole: role }));
     },
-    [user, userProfile],
+    [],
   );
 
   const setCurrentPatient = useCallback((id: string) => {
@@ -423,7 +453,7 @@ export function FamilyMedProvider({ children }: { children: ReactNode }) {
       confirmedBy: string;
     }) => {
       const therapy = therapies.find((t) => t.id === therapyId);
-      if (!therapy) return;
+      if (!therapy) throw new Error("Terapia non trovata: aggiorna la pagina.");
 
       const nowIso = new Date().toISOString();
       const scheduledIso = scheduledAt.toISOString();
@@ -460,7 +490,8 @@ export function FamilyMedProvider({ children }: { children: ReactNode }) {
             ],
           }
         : {
-            id: `e_${therapyId}_${Date.now()}`,
+            // stesso id che usa il server: se la dose esiste già viene aggiornata, non duplicata
+            id: `e_${therapyId}_${scheduledAt.getTime()}`,
             therapyId,
             patientId: therapy.patientId,
             scheduledAt: scheduledIso,
@@ -501,7 +532,7 @@ export function FamilyMedProvider({ children }: { children: ReactNode }) {
   const skipDose = useCallback(
     async ({ therapyId, scheduledAt }: { therapyId: string; scheduledAt: Date }) => {
       const therapy = therapies.find((t) => t.id === therapyId);
-      if (!therapy) return;
+      if (!therapy) throw new Error("Terapia non trovata: aggiorna la pagina.");
 
       const nowIso = new Date().toISOString();
       const scheduledIso = scheduledAt.toISOString();
@@ -531,7 +562,8 @@ export function FamilyMedProvider({ children }: { children: ReactNode }) {
             ],
           }
         : {
-            id: `e_${therapyId}_${Date.now()}`,
+            // stesso id che usa il server: se la dose esiste già viene aggiornata, non duplicata
+            id: `e_${therapyId}_${scheduledAt.getTime()}`,
             therapyId,
             patientId: therapy.patientId,
             scheduledAt: scheduledIso,
@@ -665,7 +697,8 @@ export function FamilyMedProvider({ children }: { children: ReactNode }) {
             ],
           }
         : {
-            id: `e_${therapyId}_${Date.now()}`,
+            // stesso id che usa il server: se la dose esiste già viene aggiornata, non duplicata
+            id: `e_${therapyId}_${scheduledAt.getTime()}`,
             therapyId,
             patientId: therapy.patientId,
             scheduledAt: scheduledIso,
@@ -719,7 +752,7 @@ export function FamilyMedProvider({ children }: { children: ReactNode }) {
       if (!current) return;
 
       if (user) {
-        await saveTherapyDoc({ ...current, ...patch });
+        await updateTherapyDoc(id, patch);
         setTherapies((prev) => prev.map((t) => (t.id === id ? { ...t, ...patch } : t)));
         setLocalData((d) => ({
           ...d,
@@ -879,6 +912,8 @@ export function FamilyMedProvider({ children }: { children: ReactNode }) {
 
   const logout = useCallback(async () => {
     invalidateUserProfileCache(user?.id);
+    // Prima di uscire, finché la sessione è valida: niente avvisi a chi userà dopo il dispositivo.
+    if (user) await disablePush();
     setUser(null);
     setUserProfile(null);
     setLoadingAuth(true);
@@ -899,7 +934,13 @@ export function FamilyMedProvider({ children }: { children: ReactNode }) {
     clearPersistedSession();
 
     setLoadingAuth(false);
-  }, [user?.id]);
+  }, [user]);
+
+  // Il browser può aver rinnovato l'iscrizione alle notifiche: riallinea a ogni accesso.
+  const pushUserId = userProfile?.uid;
+  useEffect(() => {
+    if (pushUserId) void refreshPush();
+  }, [pushUserId]);
 
   // ---- Follow / unfollow ------------------------------------------
   // `patients` (lista pazienti seguiti) non ha più un canale realtime
@@ -1104,7 +1145,7 @@ export function FamilyMedProvider({ children }: { children: ReactNode }) {
                       doseKey: `${th.id}@${scheduledIso}@missed@patient`,
                       severity: "alert" as const,
                       title: `Cura dimenticata: ${th.name}`,
-                      message: `La dose delle ${hhmm} è stata segnata come dimenticata. Probabilmente verrai contattato da un familiare.`,
+                      message: `La dose delle ${hhmm} è stata segnata come dimenticata.`,
                       read: false,
                     },
                   ];
@@ -1124,8 +1165,12 @@ export function FamilyMedProvider({ children }: { children: ReactNode }) {
       if (!user) return false;
       const p = data.patients.find((x) => x.id === patientId);
       if (!p) return false;
-      if (p.ownerUserId) return p.ownerUserId === user.id;
-      return p.primaryCaregiverId === user.id;
+      return (
+        p.ownerUserId === user.id ||
+        p.primaryCaregiverId === user.id ||
+        // il paziente si gestisce da solo finché non c'è un principale (come is_primary_of nel DB)
+        (p.userId === user.id && !p.ownerUserId && !p.primaryCaregiverId)
+      );
     },
     [user, data.patients],
   );
@@ -1152,7 +1197,7 @@ export function FamilyMedProvider({ children }: { children: ReactNode }) {
       if (user && supabase) {
         const { data: row, error } = await supabase
           .from("profiles")
-          .select("subscription_plan")
+          .select("subscription_plan, subscription_plan_own")
           .eq("id", user.id)
           .single();
         if (error) {
@@ -1162,13 +1207,18 @@ export function FamilyMedProvider({ children }: { children: ReactNode }) {
         if (userProfile) {
           invalidateUserProfileCache(userProfile.uid);
           const real = (row?.subscription_plan ?? "free") as SubscriptionPlan;
-          setUserProfile((prev) => (prev ? { ...prev, subscriptionPlan: real } : null));
+          const own = (row?.subscription_plan_own ?? "free") as SubscriptionPlan;
+          setUserProfile((prev) =>
+            prev ? { ...prev, subscriptionPlan: real, ownPlan: own } : null,
+          );
         }
         return;
       }
       // Modalità locale/demo (senza Supabase): nessun DB da interrogare
       if (userProfile) {
-        setUserProfile((prev) => (prev ? { ...prev, subscriptionPlan: newPlan } : null));
+        setUserProfile((prev) =>
+          prev ? { ...prev, subscriptionPlan: newPlan, ownPlan: newPlan } : null,
+        );
         invalidateUserProfileCache(userProfile.uid);
       }
     },
@@ -1238,11 +1288,12 @@ export function FamilyMedProvider({ children }: { children: ReactNode }) {
   // di cui fa parte, come Spotify Family — se invitato da un titolare
   // Pro/Max, userProfile.subscriptionPlan È già Pro/Max.
   const subscriptionPlan = userProfile?.subscriptionPlan ?? "free";
+  const ownPlan = userProfile?.ownPlan ?? "free";
 
   // --- 1. AuthCtx: cambia solo su login/logout/modifica profilo/piano ---
   const authValue = useMemo<AuthCtx>(
-    () => ({ user, userProfile, subscriptionPlan, loadingAuth, dataLoadError }),
-    [user, userProfile, subscriptionPlan, loadingAuth, dataLoadError],
+    () => ({ user, userProfile, subscriptionPlan, ownPlan, loadingAuth, dataLoadError }),
+    [user, userProfile, subscriptionPlan, ownPlan, loadingAuth, dataLoadError],
   );
 
   // --- 2. DataCtx: cambia ad ogni evento realtime (volutamente separato
@@ -1265,6 +1316,7 @@ export function FamilyMedProvider({ children }: { children: ReactNode }) {
     updateCaregiverProfile,
     redeemInvite,
     createInvite,
+    refreshPatients: refreshFollowedPatients,
     unfollowPatient,
     setRole,
     setCurrentPatient,
@@ -1294,6 +1346,7 @@ export function FamilyMedProvider({ children }: { children: ReactNode }) {
     updateCaregiverProfile: (...args) => actionsImplRef.current.updateCaregiverProfile(...args),
     redeemInvite: (...args) => actionsImplRef.current.redeemInvite(...args),
     createInvite: (...args) => actionsImplRef.current.createInvite(...args),
+    refreshPatients: (...args) => actionsImplRef.current.refreshPatients(...args),
     unfollowPatient: (...args) => actionsImplRef.current.unfollowPatient(...args),
     setRole: (...args) => actionsImplRef.current.setRole(...args),
     setCurrentPatient: (...args) => actionsImplRef.current.setCurrentPatient(...args),
@@ -1333,6 +1386,18 @@ export function useFamilyMedAuth() {
   const ctx = useContext(FamilyMedAuthContext);
   if (!ctx) throw new Error("useFamilyMedAuth must be used within FamilyMedProvider");
   return ctx;
+}
+
+/**
+ * Piano che vale per UN paziente, come nel database (get_patient_owner_plan): per i propri
+ * pazienti conta il piano pagato in proprio, per quelli seguiti su invito quello del gruppo.
+ */
+export function usePatientPlan(patientId: string | undefined): SubscriptionPlan {
+  const { user, subscriptionPlan, ownPlan } = useFamilyMedAuth();
+  const { data } = useFamilyMedData();
+  const patient = data.patients.find((p) => p.id === patientId);
+  const mine = !!user && patient?.ownerUserId === user.id && patient.userId !== user.id;
+  return mine ? ownPlan : subscriptionPlan;
 }
 
 /** Solo i dati dell'app (pazienti, terapie, eventi, notifiche...). Cambia

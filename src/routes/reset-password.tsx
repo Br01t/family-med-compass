@@ -3,6 +3,7 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { Pill, ArrowLeft } from "lucide-react";
 import { supabase } from "@/lib/supabase";
+import { PASSWORD_MIN_LENGTH, validatePassword } from "@/lib/password";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -31,7 +32,8 @@ function ResetPasswordPage() {
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (password.length < 6) return toast.error("La password deve avere almeno 6 caratteri.");
+    const passwordError = validatePassword(password);
+    if (passwordError) return toast.error(passwordError);
     if (password !== confirm) return toast.error("Le due password non coincidono.");
     setSubmitting(true);
     try {
@@ -89,7 +91,7 @@ function ResetPasswordPage() {
                 id="new-pw"
                 type="password"
                 required
-                minLength={6}
+                minLength={PASSWORD_MIN_LENGTH}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 className="mt-1 text-base bg-white border-stone-300 text-stone-900 placeholder:text-stone-400 rounded-xl focus:border-emerald-700 focus:ring-emerald-700/20"
@@ -102,7 +104,7 @@ function ResetPasswordPage() {
                 id="confirm-pw"
                 type="password"
                 required
-                minLength={6}
+                minLength={PASSWORD_MIN_LENGTH}
                 value={confirm}
                 onChange={(e) => setConfirm(e.target.value)}
                 className="mt-1 text-base bg-white border-stone-300 text-stone-900 placeholder:text-stone-400 rounded-xl focus:border-emerald-700 focus:ring-emerald-700/20"

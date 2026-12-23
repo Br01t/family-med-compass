@@ -1,0 +1,29 @@
+# Controlla ogni 30 minuti che l'app, il database e i promemoria funzionino.
+# Se qualcosa non va arriva un avviso su Slack.
+# Si attiva creando la variabile APP_URL (Settings > Secrets and variables > Actions > Variables).
+name: Controllo del servizio
+on:
+  schedule:
+    - cron: "7,37 * * * *"
+  workflow_dispatch:
+permissions: {}
+jobs:
+  health:
+    if: vars.APP_URL != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - env:
+          APP_URL: ${{ vars.APP_URL }}
+        run: |
+          curl --silent --show-error --fail-with-body --max-time 20 \
+            --retry 3 --retry-delay 45 --retry-all-errors "$APP_URL/api/health"
+      - name: Avvisa su Slack
+        if: failure()
+        env:
+          SLACK_ALERT_WEBHOOK_URL: ${{ secrets.SLACK_ALERT_WEBHOOK_URL }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          [ -n "$SLACK_ALERT_WEBHOOK_URL" ] || exit 0
+          curl --silent --show-error --fail --max-time 20 -H 'Content-Type: application/json' \
+            -d "{\"text\":\":rotating_light: *FamilyMed: app, database o promemoria non funzionano*\\nDettagli: $RUN_URL\"}" "$SLACK_ALERT_WEBHOOK_URL"

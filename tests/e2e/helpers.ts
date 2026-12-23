@@ -145,7 +145,11 @@ export async function createTempUser(label: string, stamp: number) {
   const email = `e2e_${label}_${stamp}@test.local`;
   const { data, error } = await admin.auth.admin.createUser({
     email, password: DEMO_PASSWORD, email_confirm: true,
-    user_metadata: { name: `E2E ${label}`, role: "caregiver" },
+    user_metadata: {
+      name: `E2E ${label}`,
+      role: "caregiver",
+      consents: ["terms_privacy", "health_data", "age_declaration"],
+    },
   });
   if (error || !data.user) throw new Error(`createTempUser: ${error?.message}`);
   const id = data.user.id;

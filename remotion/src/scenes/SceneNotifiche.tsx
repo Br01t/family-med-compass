@@ -3,14 +3,14 @@ import { C, FONT } from "../theme";
 import { Chip } from "../components/Phone";
 
 const patient = [
-  { t: "Tra 15 minuti", b: "Cardioaspirina 100mg", c: C.sage },
+  { t: "Tra 10 minuti", b: "Cardioaspirina 100mg", c: C.sage },
   { t: "È ora della dose", b: "Conferma con un tap", c: C.amber },
-  { t: "Dose registrata", b: "08:02 · ottimo lavoro", c: C.sage },
+  { t: "Dose registrata", b: "08:02", c: C.sage },
 ];
 
 const caregiver = [
   { t: "Mario ha confermato", b: "Cardioaspirina · 08:02", c: C.sage },
-  { t: "Mario ha rimandato", b: "Lasix · +15 min", c: C.amber },
+  { t: "Mario ha rimandato", b: "Lasix · +10 min", c: C.amber },
   { t: "Dose dimenticata", b: "Lasix 16:00 · contattalo", c: C.clay },
 ];
 

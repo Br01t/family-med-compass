@@ -11,7 +11,10 @@ export interface UserProfile {
   email: string;
   name: string;
   role: Role;
+  /** Piano effettivo: anche quello del gruppo in cui si è invitati. */
   subscriptionPlan: SubscriptionPlan;
+  /** Piano pagato in proprio: è quello che vale per i propri pazienti. */
+  ownPlan: SubscriptionPlan;
   createdAt: string;
 }
 
@@ -31,7 +34,9 @@ function getFallbackProfile(user: Partial<User> | null | undefined): UserProfile
     email: (user?.email as string | undefined) ?? "",
     name: (metadata.name as string | undefined) ?? user?.email ?? "",
     role,
-    subscriptionPlan: ((metadata.subscriptionPlan ?? metadata.subscription_plan ?? "free") as SubscriptionPlan),
+    // mai dai metadati: li può scrivere l'utente stesso
+    subscriptionPlan: "free",
+    ownPlan: "free",
     createdAt: new Date().toISOString(),
   };
 }
@@ -61,7 +66,7 @@ export async function getUserProfile(
     try {
       const { data, error } = await supabase
         .from("profiles")
-        .select("id, email, name, role, subscription_plan, created_at")
+        .select("id, email, name, role, subscription_plan, subscription_plan_own, created_at")
         .eq("id", uid)
         .maybeSingle();
 
@@ -86,7 +91,8 @@ export async function getUserProfile(
         email: data.email ?? fallback?.email ?? "",
         name: data.name ?? fallback?.name ?? "",
         role: (data.role as Role) ?? fallback?.role ?? "caregiver",
-        subscriptionPlan: ((data.subscription_plan ?? fallback?.subscriptionPlan ?? "free") as SubscriptionPlan),
+        subscriptionPlan: (data.subscription_plan ?? "free") as SubscriptionPlan,
+        ownPlan: (data.subscription_plan_own ?? "free") as SubscriptionPlan,
         createdAt: data.created_at ?? fallback?.createdAt ?? new Date().toISOString(),
       };
 
@@ -116,6 +122,9 @@ export async function signUpUser(params: {
   name: string;
   role: Role;
   captchaToken?: string;
+  /** Consensi spuntati nel modulo: li registra il database insieme all'account
+   *  (trigger on_auth_user_consents), anche se manca ancora la conferma dell'email. */
+  consents: string[];
 }): Promise<UserProfile> {
   if (!supabase) throw new Error("Supabase non inizializzato");
 
@@ -126,6 +135,8 @@ export async function signUpUser(params: {
       data: {
         name: params.name,
         role: params.role,
+        consents: params.consents,
+        consent_user_agent: typeof navigator !== "undefined" ? navigator.userAgent : null,
       },
       captchaToken: params.captchaToken,
     },
@@ -185,6 +196,7 @@ export async function signUpUser(params: {
     name: params.name,
     role: params.role,
     subscriptionPlan: "free",
+    ownPlan: "free",
     createdAt: new Date().toISOString(),
   };
 }

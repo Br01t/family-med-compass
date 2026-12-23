@@ -1,8 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import type {} from "@tanstack/react-start";
 
-const BASE_URL = "";
-
 interface SitemapEntry {
   path: string;
   changefreq?: "always" | "hourly" | "daily" | "weekly" | "monthly" | "yearly" | "never";
@@ -12,18 +10,17 @@ interface SitemapEntry {
 export const Route = createFileRoute("/sitemap.xml")({
   server: {
     handlers: {
-      GET: async () => {
+      GET: async ({ request }: { request: Request }) => {
+        // Il protocollo richiede URL assoluti; le pagine private sono escluse (robots.txt).
+        const BASE_URL = new URL(request.url).origin;
         const entries: SitemapEntry[] = [
           { path: "/", changefreq: "weekly", priority: "1.0" },
-          { path: "/paziente", changefreq: "daily", priority: "0.8" },
-          { path: "/caregiver", changefreq: "daily", priority: "0.9" },
-          { path: "/pazienti", changefreq: "daily", priority: "0.7" },
-          { path: "/terapie", changefreq: "weekly", priority: "0.7" },
-          { path: "/storico", changefreq: "daily", priority: "0.6" },
-          { path: "/scorte", changefreq: "daily", priority: "0.6" },
-          { path: "/report", changefreq: "weekly", priority: "0.6" },
-          { path: "/notifiche", changefreq: "daily", priority: "0.5" },
-          { path: "/impostazioni", changefreq: "monthly", priority: "0.3" },
+          { path: "/prezzi", changefreq: "monthly", priority: "0.8" },
+          { path: "/guida-pubblica", changefreq: "monthly", priority: "0.6" },
+          { path: "/registrati", changefreq: "yearly", priority: "0.5" },
+          { path: "/privacy", changefreq: "yearly", priority: "0.2" },
+          { path: "/termini", changefreq: "yearly", priority: "0.2" },
+          { path: "/cookie", changefreq: "yearly", priority: "0.2" },
         ];
 
         const urls = entries.map((e) =>

@@ -8,7 +8,6 @@ export interface PlanLimits {
   maxPatients: number;
   maxCaregiversPerPatient: number; // Titolare + invitati (Free: 1, Pro: 4, Max: 5)
   maxActiveTherapiesPerPatient: number; // Free: 3, Pro/Max: Illimitate (Infinity)
-  multipleReminders: boolean;
   medicationPhoto: boolean;
   historyDaysLimit: number; // Free: 7, Pro/Max: Infinity
   adherenceStats: boolean;
@@ -23,14 +22,9 @@ export interface PlanLimits {
 }
 
 /**
- * Il passaggio a un piano superiore richiede un pagamento verificato LATO SERVER
- * (webhook del provider che scrive profiles.subscription_plan_own con la chiave di servizio):
- * il client non può più scrivere il piano (migration 20261002010000_lock_subscription_columns).
- * Metti `true` solo quando quel flusso esiste: fino ad allora l'upgrade mostra
- * "Pagamenti in arrivo" invece di fallire.
+ * Prezzi in euro, IVA inclusa. Dopo averli cambiati rilancia scripts/stripe-setup.mjs: il server
+ * non vende se il prezzo su Stripe è diverso da quello mostrato qui.
  */
-export const PAYMENTS_ENABLED = false;
-
 export const PLAN_LIMITS: Record<SubscriptionPlan, PlanLimits> = {
   free: {
     name: "Free",
@@ -40,7 +34,6 @@ export const PLAN_LIMITS: Record<SubscriptionPlan, PlanLimits> = {
     maxPatients: 1,
     maxCaregiversPerPatient: 1, // Solo il titolare
     maxActiveTherapiesPerPatient: 3,
-    multipleReminders: false,
     medicationPhoto: false,
     historyDaysLimit: 7,
     adherenceStats: false,
@@ -61,7 +54,6 @@ export const PLAN_LIMITS: Record<SubscriptionPlan, PlanLimits> = {
     maxPatients: 2,
     maxCaregiversPerPatient: 5, // Titolare + 4 invitati (totale 5)
     maxActiveTherapiesPerPatient: Infinity,
-    multipleReminders: true,
     medicationPhoto: true,
     historyDaysLimit: Infinity,
     adherenceStats: true,
@@ -82,7 +74,6 @@ export const PLAN_LIMITS: Record<SubscriptionPlan, PlanLimits> = {
     maxPatients: 10,
     maxCaregiversPerPatient: 10, // Titolare + 9 invitati (totale 10)
     maxActiveTherapiesPerPatient: Infinity,
-    multipleReminders: true,
     medicationPhoto: true,
     historyDaysLimit: Infinity,
     adherenceStats: true,

@@ -104,3 +104,15 @@ Per i parametri vitali (`vital_signs`), l'applicazione adotta una tecnica di **D
 - **Oltre 24 mesi (Pro) o 60 mesi (Max):** Eliminazione totale definitiva.
 
 Questo garantisce che il database non accumuli milioni di righe inutili e rispetta il principio di proporzionalità temporale del dato sanitario.
+
+---
+
+## Aggiornamento 23/12/2026: abbonamenti e notifiche
+
+| Dato | Tabella | Conservazione | Eliminazione |
+|---|---|---|---|
+| Cliente Stripe e stato abbonamento | `billing_customers`, `billing_subscriptions` | Durata dell'account | A cascata con l'account |
+| Ricevute di recesso | `billing_withdrawals` | 10 anni, senza collegamento all'utente dopo la cancellazione | Job `familymed-withdrawals-retention` |
+| Fatture e pagamenti | Stripe | 10 anni (art. 2220 c.c.) | Su Stripe |
+| Dispositivi per le notifiche | `push_subscriptions` | Fino a disattivazione, logout o dispositivo non più valido | Automatica |
+| Avvisi in attesa | `push_outbox` | Minuti | Dopo l'invio |

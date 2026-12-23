@@ -29,7 +29,7 @@ function CookiePage() {
 
         <article className="prose max-w-none rounded-3xl border border-stone-200/80 bg-white/85 p-6 sm:p-12 shadow-sm backdrop-blur-sm">
           <h1 className="font-display text-3xl sm:text-4xl font-bold text-stone-900 italic">Cookie Policy</h1>
-          <p className="text-xs sm:text-sm text-stone-500 font-normal">Ultimo aggiornamento: 31 agosto 2026</p>
+          <p className="text-xs sm:text-sm text-stone-500 font-normal">Ultimo aggiornamento: 23 dicembre 2026</p>
 
           <h2>1. Cosa sono i cookie</h2>
           <p>
@@ -52,13 +52,23 @@ function CookiePage() {
               <strong>Service Worker cache:</strong> l'app registra un service worker per il
               funzionamento offline, che memorizza asset statici sul dispositivo.
             </li>
+            <li>
+              <strong>Notifiche ad app chiusa:</strong> solo se le attivi, il browser crea e conserva un
+              identificativo per ricevere i promemoria. Si elimina disattivandole dalle Impostazioni.
+            </li>
           </ul>
 
           <h2>3. Cookie di terze parti</h2>
           <p>
             FamilyMed <strong>non utilizza cookie di profilazione, di marketing o di analytics di
-            terze parti</strong>. L'unico servizio esterno contattato è Supabase per
-            l'autenticazione e la sincronizzazione dei dati.
+            terze parti</strong>. I servizi esterni contattati sono Supabase, per
+            l'autenticazione e la sincronizzazione dei dati, e Cloudflare Turnstile, la verifica
+            anti-bot nelle pagine di accesso e registrazione.
+          </p>
+          <p>
+            Per pagare si passa al sito di <strong>Stripe</strong>, che usa cookie propri secondo la sua
+            informativa. FamilyMed non carica alcuno script di Stripe nelle proprie pagine: chi non
+            acquista non entra mai in contatto con Stripe.
           </p>
 
           <h2>4. Gestione del consenso</h2>

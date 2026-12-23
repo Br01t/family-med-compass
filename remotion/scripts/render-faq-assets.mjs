@@ -1,8 +1,8 @@
 /**
- * Renderizza TUTTI i video del sito (i 6 tutorial FAQ + il demo da 30s) con lo
+ * Renderizza TUTTI i video del sito (i tutorial FAQ + il demo da 30s) con lo
  * stesso stile (stesso tema/telefono/backdrop, già condivisi in remotion/src)
  * e le stesse impostazioni di encoding ottimizzate per il web, scrivendo i file
- * reali (mp4 + jpg di copertina) dentro src/assets — così Vite li importa come
+ * reali (mp4 + copertina) dentro src/assets — così Vite li importa come
  * asset con fingerprint per il cache-busting, esattamente come già avveniva per
  * il video demo.
  *
@@ -57,13 +57,7 @@ const browser = await openBrowser("chrome", {
     chromeMode: "chrome-for-testing",
 });
 
-// NOTA: i poster usati in produzione (src/assets/faq/*.webp) sono stati
-// convertiti a mano da .jpg a .webp per ridurre il peso pagina (~-49%, vedi
-// data/faq-videos.ts). Questo script continua a produrre .jpg per non
-// modificare la pipeline Remotion senza poterla testare: se rigeneri gli
-// asset, riconverti i .jpg risultanti in .webp (es. `cwebp -q 82`) e
-// aggiorna gli import in data/faq-videos.ts prima del commit.
-async function renderOne({ id, mp4Out, jpgOut, posterFrame }) {
+async function renderOne({ id, mp4Out, posterOut, posterFrame }) {
     const composition = await selectComposition({ serveUrl: bundled, id, puppeteerInstance: browser });
 
     console.log(`-> rendering ${path.basename(mp4Out)} ...`);
@@ -77,26 +71,26 @@ async function renderOne({ id, mp4Out, jpgOut, posterFrame }) {
     console.log("  fatto:", mp4Out);
 
     const frame = Math.min(posterFrame, composition.durationInFrames - 1);
-    console.log(`-> rendering ${path.basename(jpgOut)} (frame ${frame}) ...`);
+    console.log(`-> rendering ${path.basename(posterOut)} (frame ${frame}) ...`);
     await renderStill({
         composition,
         serveUrl: bundled,
-        output: jpgOut,
+        output: posterOut,
         frame,
         puppeteerInstance: browser,
-        imageFormat: "jpeg",
-        jpegQuality: 90,
+        imageFormat: posterOut.endsWith(".webp") ? "webp" : "jpeg",
+        jpegQuality: posterOut.endsWith(".webp") ? undefined : 88,
         scale: RENDER_OPTS.scale,
     });
-    console.log("  fatto:", jpgOut);
+    console.log("  fatto:", posterOut);
 }
 
-// 1. I 6 tutorial FAQ
+// 1. I tutorial FAQ
 for (const id of faqIds) {
     await renderOne({
         id,
         mp4Out: path.join(faqOutDir, `${id}.mp4`),
-        jpgOut: path.join(faqOutDir, `${id}.jpg`),
+        posterOut: path.join(faqOutDir, `${id}.webp`),
         // metà del primo step, quando l'animazione di ingresso si è già assestata
         posterFrame: INTRO_FRAMES + 45,
     });
@@ -106,7 +100,7 @@ for (const id of faqIds) {
 await renderOne({
     id: "main",
     mp4Out: path.join(rootAssetsDir, "familymed-demo.mp4"),
-    jpgOut: path.join(rootAssetsDir, "familymed-demo-poster.jpg"),
+    posterOut: path.join(rootAssetsDir, "familymed-demo-poster.jpg"),
     posterFrame: 60,
 });
 
