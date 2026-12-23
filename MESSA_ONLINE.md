@@ -9,7 +9,8 @@ Comandi da eseguire nella cartella del progetto, su Terminale.
 - [ ] Cambia ogni password scritta in chiaro in note o chat. Usa un gestore di password.
 - [ ] Verifica in due passaggi su GitHub, Supabase, Cloudflare, Stripe, Resend, Slack e sulla tua email.
 - [ ] GitHub: il repository è **privato** (Settings > General, in fondo). Controlla chi vi ha accesso.
-- [ ] Supabase > Project Settings > General: la regione è in UE. L'app lo dichiara.
+- [ ] Regione del database: oggi è **Londra (`eu-west-2`)**, fuori dall'UE, ma la home dichiara "Server in Unione Europea".
+      Da risolvere prima di aprire: nuovo progetto in UE oppure testi corretti.
 - [ ] Supabase > Authentication > Providers > Email: conferma email attiva, 8 caratteri con lettere e numeri.
 - [ ] Supabase > Authentication > Attack Protection: captcha Turnstile attivo. La chiave pubblica va in `.env` come
       `VITE_TURNSTILE_SITE_KEY`, prima della build.
@@ -28,7 +29,7 @@ Cloudflare e in quelli di GitHub. Se finisce altrove, rigenerala da Supabase.
    curl -H 'Content-Type: application/json' -d '{"text":"Prova FamilyMed"}' 'https://hooks.slack.com/services/...'
    ```
 5. Salvalo in due posti con lo stesso nome, `SLACK_ALERT_WEBHOOK_URL`:
-   - Cloudflare: `npx wrangler secret put SLACK_ALERT_WEBHOOK_URL`
+   - Cloudflare: `npx wrangler@4 secret put SLACK_ALERT_WEBHOOK_URL`
    - GitHub: Settings > Secrets and variables > Actions > **Secrets**
 
 | Arriva su Slack | Quando |
@@ -99,26 +100,30 @@ npx supabase db push
 | `20261223100000` | paziente che si gestisce da solo, uscita dal gruppo, mezze compresse, avvisi su Slack |
 
 ## 7. Pubblicare l'app su Cloudflare
-```bash
-npm install -D wrangler                          # solo la prima volta
-npx wrangler login                               # solo la prima volta
-npm run build
-npx wrangler deploy
-```
-`npm run build` legge `.env`: le variabili `VITE_...` finiscono nel sito, quindi se le cambi devi rifare la build.
+Cloudflare è collegato a GitHub: **ogni `git push` pubblica da solo** in 1-2 minuti. Non serve `wrangler deploy`.
+Se c'è una migrazione nuova, applicala (punto 6) **prima** del push.
 
-Segreti del server (una volta sola; ogni comando chiede il valore, che non resta scritto nel Terminale):
+Controllo: `npx wrangler@4 deployments list` (gli orari sono UTC: in Italia +1 d'inverno, +2 d'estate). Se dopo un
+push non compare niente, la build è fallita: Cloudflare > Workers & Pages > family-med-compass > Deployments.
+
+Le variabili `VITE_...` vengono lette durante la build di Cloudflare: si impostano in Settings > Builds, non in `.env`.
+
+Segreti del server, una volta sola. I primi tre si leggono da `.env` senza mostrarli:
 ```bash
-npx wrangler secret put SUPABASE_URL
-npx wrangler secret put SUPABASE_PUBLISHABLE_KEY
-npx wrangler secret put SUPABASE_SERVICE_ROLE_KEY
-npx wrangler secret put APP_URL
-npx wrangler secret put SLACK_ALERT_WEBHOOK_URL
+grep '^SUPABASE_URL=' .env | cut -d= -f2- | tr -d '"' | npx wrangler@4 secret put SUPABASE_URL
+grep '^SUPABASE_PUBLISHABLE_KEY=' .env | cut -d= -f2- | tr -d '"' | npx wrangler@4 secret put SUPABASE_PUBLISHABLE_KEY
+grep '^SUPABASE_SERVICE_ROLE_KEY=' .env | cut -d= -f2- | tr -d '"' | npx wrangler@4 secret put SUPABASE_SERVICE_ROLE_KEY
+npx wrangler@4 secret put APP_URL
+npx wrangler@4 secret put SLACK_ALERT_WEBHOOK_URL
 ```
+Verifica: `<indirizzo>/api/health` deve rispondere `{"database":true,"scheduler":true,"push":true}`.
 Poi quelli di `PUSH_SETUP.md`, `EMAIL_SETUP.md` e `STRIPE_SETUP.md` (prima con le chiavi di **test**).
-`npx wrangler secret list` mostra i nomi, mai i valori.
+`npx wrangler@4 secret list` mostra i nomi, mai i valori.
 
-Tornare alla versione precedente: `npx wrangler rollback`. Riporta indietro l'app, **non** il database.
+**Le prove di notifiche, registrazione e pagamenti richiedono la manutenzione spenta**: con la manutenzione accesa
+nessuna pagina è raggiungibile, nemmeno per te.
+
+Tornare alla versione precedente: `npx wrangler@4 rollback`. Riporta indietro l'app, **non** il database.
 
 ## 8. Collegare i servizi
 - [ ] `PUSH_SETUP.md`: notifiche. Prova su un Android e un iPhone veri, app chiusa e telefono bloccato.
@@ -133,14 +138,13 @@ Tornare alla versione precedente: `npx wrangler rollback`. Riporta indietro l'ap
 Solo quando i "Bloccanti" di `compliance/pre-launch-checklist.md` sono chiusi: dati legali in
 `src/lib/legal-contact.ts`, legale, commercialista, contratti con i fornitori.
 1. `MAINTENANCE_MODE = false` in `src/routes/__root.tsx`.
-2. `npm run build && npx wrangler deploy`, poi commit e push.
+2. Commit e push: pubblica da solo.
 3. Con tre account veri: il paziente si registra e aggiunge una terapia, invita un familiare, conferma una dose.
 
 ## Ogni volta che cambi qualcosa
 1. Modifica, poi `npm run build` e `npm run test:unit`.
-2. `git add -A`, `git commit -m "..."`, `git push`.
-3. Se c'è un file nuovo in `supabase/migrations`: `npx supabase db push --dry-run`, poi `npx supabase db push`.
-4. `npx wrangler deploy`.
+2. Se c'è un file nuovo in `supabase/migrations`: `npx supabase db push --dry-run`, poi `npx supabase db push`.
+3. `git add -A`, `git commit -m "..."`, `git push`: pubblica da solo.
 
 Una migrazione già applicata online non si modifica: se ne crea una nuova con `npx supabase migration new nome`.
 
